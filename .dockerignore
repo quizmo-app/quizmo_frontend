@@ -1,0 +1,29 @@
+# Version control & CI
+.git
+.gitignore
+.github
+
+# Dependencies & build outputs
+node_modules
+dist
+coverage
+
+# Secrets & local environment
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Docs, IDE & tooling
+docs/
+*.md
+.claude/
+.vscode/
+.idea/
+*.log
+
+# Docker files
+Dockerfile*
+docker-compose*
+.dockerignore
