@@ -28,6 +28,9 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'PARTICIPANT_UNKNOWN' // 401 (CU3.4) : jeton participant absent ou inconnu
+  | 'NOT_A_PARTICIPANT' // 403 (CU3.4) : l'étudiant n'a pas participé à cette séance
+  | 'SESSION_NOT_FOUND' // 404 (CU3.4) : séance de quiz introuvable
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -78,5 +81,10 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
     'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  // Messages vus par l'étudiant (CU3.4), même voix : vouvoiement, dire quoi faire.
+  PARTICIPANT_UNKNOWN:
+    "Ce navigateur n'a pas rejoint la séance. Rejoignez-la avec le code affiché au tableau pour voir le classement.",
+  NOT_A_PARTICIPANT: "Vous n'avez pas participé à cette séance : son classement est réservé à ses participants.",
+  SESSION_NOT_FOUND: 'Cette séance est introuvable. Vérifiez le lien ou demandez le code à votre enseignant.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }
