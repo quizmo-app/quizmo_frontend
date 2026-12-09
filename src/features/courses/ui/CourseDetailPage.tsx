@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import type { InsertionRepository } from '@/features/insertion/domain/InsertionRepository'
 import { InsertQuizForm } from '@/features/insertion/ui/InsertQuizForm'
+import type { QuestionImageRepository } from '@/features/quiz/domain/QuestionImageRepository'
 import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
 import { CreateQuizForm } from '@/features/quiz/ui/CreateQuizForm'
 import { paths } from '@/shared/routing/paths'
@@ -21,11 +22,13 @@ import { PageThumbnail } from './editor/PageThumbnail'
 export function CourseDetailPage({
   courseRepository,
   quizRepository,
+  questionImageRepository,
   insertionRepository,
   thumbnails,
 }: {
   courseRepository: CourseRepository
   quizRepository: QuizRepository
+  questionImageRepository: QuestionImageRepository
   insertionRepository: InsertionRepository
   thumbnails: PageThumbnailRenderer
 }) {
@@ -65,6 +68,7 @@ export function CourseDetailPage({
       <div className="mx-auto max-w-3xl px-(--space-6) py-(--space-6)">
         <CreateQuizForm
           repository={quizRepository}
+          imageRepository={questionImageRepository}
           courseId={course.id}
           pageCount={course.pageCount}
           initialAfterPage={afterPage}

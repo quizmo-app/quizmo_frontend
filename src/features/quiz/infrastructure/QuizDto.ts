@@ -1,4 +1,5 @@
 import type { McqOption, NewQuiz, Question, Quiz } from '../domain/Quiz'
+import { toQuestionImage, type ImageQuestionDto } from './QuestionImageDto'
 
 interface McqConfigurationDto {
   options: McqOption[]
@@ -64,7 +65,8 @@ export interface QuizResponseDto {
   idCours: string
   titre: string
   apresPage: number
-  questions: QuestionDto[]
+  /** Le serveur mock numérote les questions (QM-26 : l'image s'attache à une question enregistrée). */
+  questions: (QuestionDto & { idQuestion?: string; image?: ImageQuestionDto | null })[]
 }
 
 export function toQuiz(dto: QuizResponseDto): Quiz {
@@ -77,25 +79,29 @@ export function toQuiz(dto: QuizResponseDto): Quiz {
   }
 }
 
-function toQuestion(dto: QuestionDto): Question {
+function toQuestion(dto: QuizResponseDto['questions'][number]): Question {
+  const id = dto.idQuestion ?? crypto.randomUUID()
+  const image = dto.image ? toQuestionImage(dto.image) : null
   if (dto.type === 'QCM') {
     const configuration = dto.configuration as McqConfigurationDto
     return {
-      id: crypto.randomUUID(),
+      id,
       type: 'MCQ',
       statement: dto.enonce,
       durationSeconds: dto.dureeSecondes,
       allowMultiple: configuration.choixMultiple,
       options: configuration.options,
+      image,
     }
   }
   const configuration = dto.configuration as OpenConfigurationDto
   return {
-    id: crypto.randomUUID(),
+    id,
     type: 'OPEN',
     statement: dto.enonce,
     durationSeconds: dto.dureeSecondes,
     graded: configuration.note,
     acceptedAnswers: configuration.reponsesAcceptees,
+    image,
   }
 }

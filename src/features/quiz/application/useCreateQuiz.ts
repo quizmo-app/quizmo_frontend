@@ -6,6 +6,7 @@ import { newMcqQuestion, newOpenQuestion } from '../domain/questionFactory'
 import type { NewQuiz, Question, Quiz } from '../domain/Quiz'
 import type { QuizRepository } from '../domain/QuizRepository'
 import { isQuizFormValid, validateQuiz } from '../domain/validation'
+import type { PendingImage } from './useQuestionImages'
 import type { QuizFormErrors } from '../domain/validation'
 
 const EMPTY_ERRORS: QuizFormErrors = { title: null, position: null, quiz: null, byQuestion: {} }
@@ -16,7 +17,7 @@ export function useCreateQuiz(
   courseId: string,
   pageCount: number,
   initialAfterPage: number,
-  onCreated: (quiz: Quiz) => void,
+  onCreated: (quiz: Quiz, pendingImages: PendingImage[]) => void,
 ) {
   const [title, setTitle] = useState('')
   const [defaultDurationSeconds, setDefaultDurationSeconds] = useState(30)
@@ -24,6 +25,17 @@ export function useCreateQuiz(
   const [questions, setQuestions] = useState<Question[]>([])
   const [errors, setErrors] = useState<QuizFormErrors>(EMPTY_ERRORS)
   const [state, setState] = useState<AsyncState<Quiz>>({ status: 'idle' })
+  /** QM-26 : image choisie par question du formulaire ; envoyée une fois la question enregistrée. */
+  const [imageDrafts, setImageDrafts] = useState<Record<string, File>>({})
+
+  function setImageDraft(questionId: string, file: File | null) {
+    setImageDrafts((previous) => {
+      const next = { ...previous }
+      if (file) next[questionId] = file
+      else delete next[questionId]
+      return next
+    })
+  }
 
   function addMcqQuestion() {
     setQuestions((previous) => [...previous, newMcqQuestion(defaultDurationSeconds)])
@@ -39,6 +51,7 @@ export function useCreateQuiz(
 
   function removeQuestion(id: string) {
     setQuestions((previous) => previous.filter((question) => question.id !== id))
+    setImageDraft(id, null)
   }
 
   function moveQuestion(index: number, direction: -1 | 1) {
@@ -64,7 +77,13 @@ export function useCreateQuiz(
     try {
       const quiz = await repository.createQuiz(courseId, newQuiz)
       setState({ status: 'success', data: quiz })
-      onCreated(quiz)
+      // Le serveur garde l'ordre des questions : la i-ème question créée est la i-ème du formulaire.
+      const pendingImages: PendingImage[] = questions.flatMap((question, index) => {
+        const file = imageDrafts[question.id]
+        const created = quiz.questions[index]
+        return file && created ? [{ questionId: created.id, file }] : []
+      })
+      onCreated(quiz, pendingImages)
     } catch (error) {
       setState({ status: 'error', error: AppError.from(error) })
     }
@@ -83,6 +102,8 @@ export function useCreateQuiz(
     updateQuestion,
     removeQuestion,
     moveQuestion,
+    imageDrafts,
+    setImageDraft,
     errors,
     state,
     submit,

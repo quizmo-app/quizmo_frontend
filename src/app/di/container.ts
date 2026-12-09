@@ -14,8 +14,11 @@ import {
 import type { InsertionRepository } from '@/features/insertion/domain/InsertionRepository'
 import { HttpInsertionRepository } from '@/features/insertion/infrastructure/http/HttpInsertionRepository'
 import { MockInsertionRepository } from '@/features/insertion/infrastructure/mock/MockInsertionRepository'
+import type { QuestionImageRepository } from '@/features/quiz/domain/QuestionImageRepository'
 import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
+import { HttpQuestionImageRepository } from '@/features/quiz/infrastructure/http/HttpQuestionImageRepository'
 import { HttpQuizRepository } from '@/features/quiz/infrastructure/http/HttpQuizRepository'
+import { MockQuestionImageRepository } from '@/features/quiz/infrastructure/mock/MockQuestionImageRepository'
 import { MockQuizRepository } from '@/features/quiz/infrastructure/mock/MockQuizRepository'
 import { SCENARIO_IDS } from '@/mocks/server/fixtures'
 import { MockServer } from '@/mocks/server/MockServer'
@@ -26,6 +29,7 @@ export interface Dependencies {
   pageThumbnailRenderer: PageThumbnailRenderer
   presentationRepository: PresentationRepository
   quizRepository: QuizRepository
+  questionImageRepository: QuestionImageRepository
   insertionRepository: InsertionRepository
   sessionGateway: SessionGateway
   /** Outils de démonstration, présents uniquement en mode mock. */
@@ -49,6 +53,7 @@ export function createDependencies(): Dependencies {
       pageThumbnailRenderer: new MockPageThumbnailRenderer(server),
       presentationRepository: new MockPresentationRepository(server),
       quizRepository: new MockQuizRepository(server),
+      questionImageRepository: new MockQuestionImageRepository(server),
       insertionRepository: new MockInsertionRepository(server),
       sessionGateway: new MockSessionGateway(server),
       devTools: {
@@ -69,6 +74,7 @@ export function createDependencies(): Dependencies {
       pageThumbnailRenderer: new HttpPageThumbnailRenderer(),
       presentationRepository: new HttpPresentationRepository(),
       quizRepository: new HttpQuizRepository(),
+      questionImageRepository: new HttpQuestionImageRepository(),
       insertionRepository: new HttpInsertionRepository(),
       sessionGateway: new HttpSessionGateway(),
     }

@@ -2,9 +2,13 @@ import { useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { useCreateQuiz } from '../application/useCreateQuiz'
 import type { Quiz } from '../domain/Quiz'
+import type { PendingImage } from '../application/useQuestionImages'
+import type { QuestionImageRepository } from '../domain/QuestionImageRepository'
 import type { QuizRepository } from '../domain/QuizRepository'
+import { QuestionImageDraftField } from './image/QuestionImageDraftField'
 import { McqQuestionForm } from './McqQuestionForm'
 import { OpenQuestionForm } from './OpenQuestionForm'
+import { QuizImagesStep } from './QuizImagesStep'
 
 /** Éditeur de quiz (CU1.3/CU1.4) : titre, position, questions QCM/réponse libre, puis enregistrement. */
 export function CreateQuizForm({
@@ -14,6 +18,7 @@ export function CreateQuizForm({
   initialAfterPage,
   onCreated,
   onCancel,
+  imageRepository,
 }: {
   repository: QuizRepository
   courseId: string
@@ -21,7 +26,16 @@ export function CreateQuizForm({
   initialAfterPage: number
   onCreated: (quiz: Quiz) => void
   onCancel: () => void
+  /** QM-26 : envoi des images des questions une fois le quiz enregistré. */
+  imageRepository: QuestionImageRepository
 }) {
+  // Quiz enregistré avec des images à envoyer : on passe à l'étape « Images du quiz ».
+  const [saved, setSaved] = useState<{ quiz: Quiz; pending: PendingImage[] } | null>(null)
+  const handleCreated = (quiz: Quiz, pendingImages: PendingImage[]) => {
+    if (pendingImages.length === 0) onCreated(quiz)
+    else setSaved({ quiz, pending: pendingImages })
+  }
+
   const {
     title,
     setTitle,
@@ -35,12 +49,26 @@ export function CreateQuizForm({
     updateQuestion,
     removeQuestion,
     moveQuestion,
+    imageDrafts,
+    setImageDraft,
     errors,
     state,
     submit,
-  } = useCreateQuiz(repository, courseId, pageCount, initialAfterPage, onCreated)
+  } = useCreateQuiz(repository, courseId, pageCount, initialAfterPage, handleCreated)
 
   const [confirmCancel, setConfirmCancel] = useState(false)
+
+  if (saved) {
+    return (
+      <QuizImagesStep
+        quiz={saved.quiz}
+        pending={saved.pending}
+        repository={imageRepository}
+        onDone={() => onCreated(saved.quiz)}
+      />
+    )
+  }
+
   const pending = state.status === 'loading'
   const invalidQuestionCount = Object.keys(errors.byQuestion).length
 
@@ -109,6 +137,13 @@ export function CreateQuizForm({
               onRemove={() => removeQuestion(question.id)}
               onMoveUp={() => moveQuestion(index, -1)}
               onMoveDown={() => moveQuestion(index, 1)}
+              imageField={
+                <QuestionImageDraftField
+                  file={imageDrafts[question.id] ?? null}
+                  onChange={(file) => setImageDraft(question.id, file)}
+                  disabled={pending}
+                />
+              }
             />
           ) : (
             <OpenQuestionForm
@@ -120,6 +155,13 @@ export function CreateQuizForm({
               onRemove={() => removeQuestion(question.id)}
               onMoveUp={() => moveQuestion(index, -1)}
               onMoveDown={() => moveQuestion(index, 1)}
+              imageField={
+                <QuestionImageDraftField
+                  file={imageDrafts[question.id] ?? null}
+                  onChange={(file) => setImageDraft(question.id, file)}
+                  disabled={pending}
+                />
+              }
             />
           ),
         )}

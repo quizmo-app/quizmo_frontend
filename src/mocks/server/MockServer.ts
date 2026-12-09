@@ -15,6 +15,8 @@ import {
   type MockCourse,
   type MockPresentation,
 } from './fixtures'
+import { MAX_IMAGE_BYTES } from '@/features/quiz/domain/QuestionImage'
+import { sniffImage } from './imageSignature'
 import { orderPlanElements } from './orderPlanElements'
 import { renderPageSvg } from './renderPageSvg'
 
@@ -31,6 +33,7 @@ const STORAGE_KEYS = {
   session: 'quizmo.mock.session',
   presentations: 'quizmo.mock.presentations',
   courses: 'quizmo.mock.courses',
+  questions: 'quizmo.mock.questions',
 }
 const MAX_FILE_SIZE = 50 * 1024 * 1024
 
@@ -52,6 +55,11 @@ export class MockServer {
   private sessionTeacherId: string | null
   /** Pages ayant déjà échoué une fois (scénario réseau instable). */
   private readonly failedOnce = new Set<string>()
+  /** QM-26 : propriétaire de chaque question créée (persisté), pour les contrôles 403 / 404. */
+  private questionOwners: Record<string, string>
+  /** QM-26 : images des questions, en mémoire seulement (URL `blob:`, perdues au rechargement). */
+  private readonly questionImages = new Map<string, { idMedia: number; urlRelative: string }>()
+  private nextMediaId = 1
 
   constructor(options: MockServerOptions = {}) {
     this.latencyMs = options.latencyMs ?? 400
@@ -60,6 +68,7 @@ export class MockServer {
     this.presentations = this.read(STORAGE_KEYS.presentations) ?? structuredClone(presentationFixtures)
     const session = this.read<{ teacherId: string | null }>(STORAGE_KEYS.session)
     this.sessionTeacherId = session ? session.teacherId : DEMO_TEACHER.id
+    this.questionOwners = this.read(STORAGE_KEYS.questions) ?? {}
   }
 
   // ───────────────────────────── Auth (CU1.1, simplifié) ─────────────────────────────
@@ -88,6 +97,10 @@ export class MockServer {
     this.presentations = structuredClone(presentationFixtures)
     this.sessionTeacherId = DEMO_TEACHER.id
     this.failedOnce.clear()
+    this.questionOwners = {}
+    for (const image of this.questionImages.values()) URL.revokeObjectURL(image.urlRelative)
+    this.questionImages.clear()
+    this.storage?.removeItem(STORAGE_KEYS.questions)
     this.storage?.removeItem(STORAGE_KEYS.courses)
     this.storage?.removeItem(STORAGE_KEYS.presentations)
     this.storage?.removeItem(STORAGE_KEYS.session)
@@ -266,7 +279,49 @@ export class MockServer {
     })
     this.persistCourses()
 
-    return { id: quizId, idCours: course.id, titre: input.titre.trim(), apresPage: input.apresPage, questions: input.questions }
+    // Chaque question reçoit un identifiant : c'est à lui que s'attache une image (QM-26).
+    const questions = input.questions.map((question, index) => ({ ...question, idQuestion: `${quizId}-q${index + 1}` }))
+    for (const question of questions) this.questionOwners[question.idQuestion] = teacherId
+    this.write(STORAGE_KEYS.questions, this.questionOwners)
+
+    return { id: quizId, idCours: course.id, titre: input.titre.trim(), apresPage: input.apresPage, questions }
+  }
+
+  // ───────────────────────── POST / DELETE /questions/{id}/image (QM-26) ─────────────────────────
+
+  /**
+   * Mêmes contrôles et même ordre que le back-end : 401, 404, 403, puis 413 et 415 (signature réelle).
+   * Un nom de fichier contenant « panne » simule une panne d'écriture (503, RIMG-15).
+   */
+  async attachQuestionImage(questionId: string, file: File): Promise<{ idMedia: number; urlRelative: string }> {
+    await this.simulateNetwork(2)
+    this.ownedQuestion(questionId)
+    if (file.size > MAX_IMAGE_BYTES) throw new ApiError(413, 'FICHIER_TROP_VOLUMINEUX')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const sniff = sniffImage(bytes)
+    if (!sniff.ok) throw new ApiError(415, sniff.reason === 'FORMAT' ? 'FORMAT_IMAGE_REFUSE' : 'IMAGE_ILLISIBLE')
+    if (file.name.toLowerCase().includes('panne')) throw new ApiError(503, 'BDD_INDISPONIBLE')
+
+    const previous = this.questionImages.get(questionId)
+    if (previous) URL.revokeObjectURL(previous.urlRelative)
+    const image = { idMedia: this.nextMediaId++, urlRelative: URL.createObjectURL(new Blob([bytes], { type: sniff.mimeType })) }
+    this.questionImages.set(questionId, image)
+    return image
+  }
+
+  async removeQuestionImage(questionId: string): Promise<void> {
+    await this.simulateNetwork()
+    this.ownedQuestion(questionId)
+    const previous = this.questionImages.get(questionId)
+    if (previous) URL.revokeObjectURL(previous.urlRelative)
+    this.questionImages.delete(questionId)
+  }
+
+  private ownedQuestion(questionId: string): void {
+    const teacherId = this.requireSession()
+    const owner = this.questionOwners[questionId]
+    if (!owner) throw new ApiError(404, 'QUESTION_INTROUVABLE')
+    if (owner !== teacherId) throw new ApiError(403, 'ACCES_REFUSE')
   }
 
   /** Le serveur refait toutes les vérifications (CA7) : jamais seulement celles du client. */

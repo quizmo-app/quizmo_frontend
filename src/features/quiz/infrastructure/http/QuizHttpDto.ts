@@ -9,6 +9,7 @@
  *  - question de type RELIER → non prise en charge par le domaine (MCQ / OPEN uniquement)
  */
 import type { NewQuiz, Question, Quiz } from '../../domain/Quiz'
+import { toQuestionImage, type ImageQuestionDto } from '../QuestionImageDto'
 
 interface QcmConfigurationHttpDto {
   options: { id: string; libelle: string; correcte: boolean }[]
@@ -40,7 +41,8 @@ export interface QuizDetailHttpDto {
   mode: string
   dureeDefaut: number
   insertion: { idInsertion: number; idVersion: number; apresPage: number } | null
-  questions: ({ idQuestion: number; ordre: number } & (
+  /** `image` : QM-26, absente ou null pour une question sans image. */
+  questions: ({ idQuestion: number; ordre: number; image?: ImageQuestionDto | null } & (
     | { type: 'QCM'; enonce: string; duree: number; configuration: QcmConfigurationHttpDto }
     | { type: 'LIBRE'; enonce: string; duree: number; configuration: LibreConfigurationHttpDto }
     | { type: 'RELIER'; enonce: string; duree: number; configuration: unknown }
@@ -91,6 +93,7 @@ export function toQuiz(dto: QuizDetailHttpDto, requestedAfterPage: number): Quiz
         durationSeconds: q.duree,
         allowMultiple: q.configuration.choixMultiple,
         options: q.configuration.options.map((o) => ({ id: o.id, label: o.libelle, correct: o.correcte })),
+        image: q.image ? toQuestionImage(q.image) : null,
       })
     } else if (q.type === 'LIBRE') {
       questions.push({
@@ -100,6 +103,7 @@ export function toQuiz(dto: QuizDetailHttpDto, requestedAfterPage: number): Quiz
         durationSeconds: q.duree,
         graded: q.configuration.note,
         acceptedAnswers: q.configuration.reponsesAcceptees,
+        image: q.image ? toQuestionImage(q.image) : null,
       })
     }
   }

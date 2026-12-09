@@ -24,6 +24,7 @@ function createAppRouter({
   pageThumbnailRenderer,
   presentationRepository,
   quizRepository,
+  questionImageRepository,
   insertionRepository,
   sessionGateway,
   devTools,
@@ -46,6 +47,7 @@ function createAppRouter({
         <CourseDetailPage
           courseRepository={courseRepository}
           quizRepository={quizRepository}
+          questionImageRepository={questionImageRepository}
           insertionRepository={insertionRepository}
           thumbnails={pageThumbnailRenderer}
         />

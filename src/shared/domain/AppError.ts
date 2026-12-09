@@ -28,6 +28,11 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'IMAGE_TOO_LARGE' // 413 (QM-26) : image de plus de 5 Mo
+  | 'IMAGE_FORMAT_REFUSED' // 415 (QM-26) : format d'image non accepté
+  | 'IMAGE_UNREADABLE' // 415 (QM-26) : image abîmée ou incomplète
+  | 'QUESTION_NOT_FOUND' // 404 (QM-26) : question introuvable
+  | 'QUIZ_FORBIDDEN' // 403 (QM-26) : quiz d'un autre enseignant
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -78,5 +83,11 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
     'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  IMAGE_TOO_LARGE: "L'image dépasse la taille maximale autorisée (5 Mo). Réduisez ou compressez l'image, puis réessayez.",
+  IMAGE_FORMAT_REFUSED: "Format d'image non accepté. Choisissez une image PNG, JPEG, WebP ou SVG.",
+  IMAGE_UNREADABLE:
+    "L'image est illisible (fichier abîmé ou incomplet). Réenregistrez-la depuis votre logiciel d'image, puis réessayez.",
+  QUESTION_NOT_FOUND: 'Cette question est introuvable. Revenez au cours, puis rouvrez le quiz.',
+  QUIZ_FORBIDDEN: 'Ce quiz appartient à un autre enseignant : vous ne pouvez pas modifier ses images.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }
