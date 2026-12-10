@@ -58,3 +58,18 @@ describe('POST /api/quiz/{id}/dupliquer (QM-30)', () => {
     expect(toQuizDuplicateHttpDto({ targetCourseId: '4', afterPage: 2 })).toEqual({ idCoursCible: 4, positionApresPage: 2 })
   })
 })
+
+describe('image d’une question relue (QM-26, utilisée par l’aperçu CU1.10)', () => {
+  it('garde l’URL relative de l’image, null sans image', () => {
+    const quiz = toQuizDetail({
+      ...dto,
+      questions: [
+        { ...dto.questions[1], image: { idMedia: 4, urlRelative: '/api/medias/abc' } },
+        { ...dto.questions[0], image: null },
+      ],
+    })
+    const [withImage, without] = quiz.questions
+    expect(withImage.type !== 'PRESERVED' && withImage.image).toEqual({ mediaId: '4', url: '/api/medias/abc' })
+    expect(without.type !== 'PRESERVED' && without.image).toBeNull()
+  })
+})

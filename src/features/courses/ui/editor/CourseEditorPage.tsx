@@ -126,6 +126,7 @@ export function CourseEditorPage({
         canShiftForward={editor.canShift(insertion.id, 1)}
         onShift={(direction) => editor.shift(insertion.id, direction)}
         onMove={(afterPage) => editor.moveTo(insertion.id, afterPage)}
+        onPreview={insertion.quizId ? () => navigate(paths.previewQuiz(courseId, insertion.quizId!)) : undefined}
         onEdit={insertion.quizId ? () => navigate(paths.editQuiz(courseId, insertion.quizId!)) : undefined}
         onDuplicate={
           insertion.quizId

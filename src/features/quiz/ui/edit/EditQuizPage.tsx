@@ -121,7 +121,10 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
           </Badge>
         </div>
         <p className="mt-(--space-2) typo-body-small text-ink-muted">
-          Pour changer la place du quiz dans le cours, déplacez-le depuis l’éditeur du cours.
+          Pour changer la place du quiz dans le cours, déplacez-le depuis l’éditeur du cours.{' '}
+          <Link to={paths.previewQuiz(courseId, quizId)} className="font-bold text-brand underline">
+            Prévisualiser le quiz enregistré
+          </Link>
         </p>
       </div>
 

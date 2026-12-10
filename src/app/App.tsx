@@ -6,6 +6,7 @@ import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
 import { EditQuizPage } from '@/features/quiz/ui/edit/EditQuizPage'
+import { QuizPreviewPage } from '@/features/quiz/ui/preview/QuizPreviewPage'
 import { paths } from '@/shared/routing/paths'
 import { createDependencies, type Dependencies } from './di/container'
 import { MockDevPanel } from './MockDevPanel'
@@ -63,6 +64,7 @@ function createAppRouter({
       ),
     },
     { path: '/cours/:courseId/quiz/:quizId/modifier', element: <EditQuizPage repository={quizRepository} /> },
+    { path: '/cours/:courseId/quiz/:quizId/apercu', element: <QuizPreviewPage repository={quizRepository} /> },
     { path: '/cours/:courseId/presenter', element: <PresentationPage repository={presentationRepository} /> },
     { path: '/connexion', element: <LoginPage gateway={sessionGateway} /> },
     { path: '*', element: <Navigate to={paths.dashboard} replace /> },

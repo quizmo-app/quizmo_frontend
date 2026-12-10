@@ -4,6 +4,9 @@ export const paths = {
   course: (courseId: string) => `/cours/${encodeURIComponent(courseId)}`,
   presentation: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/presenter`,
   courseEditor: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/editer`,
+  /** CU1.10 (QM-27) : prévisualiser un quiz comme l'étudiant le verra. */
+  previewQuiz: (courseId: string, quizId: string) =>
+    `/cours/${encodeURIComponent(courseId)}/quiz/${encodeURIComponent(quizId)}/apercu`,
   /** CU1.7 : modifier un quiz du cours. */
   editQuiz: (courseId: string, quizId: string) =>
     `/cours/${encodeURIComponent(courseId)}/quiz/${encodeURIComponent(quizId)}/modifier`,

@@ -1,3 +1,5 @@
+import type { QuestionImage } from './QuestionImage'
+
 export interface McqOption {
   id: string
   label: string
@@ -11,6 +13,8 @@ export interface McqQuestion {
   durationSeconds: number
   allowMultiple: boolean
   options: McqOption[]
+  /** QM-26 : image d'illustration, présente seulement sur une question enregistrée. */
+  image?: QuestionImage | null
   /** Identifiant côté serveur d'une question déjà enregistrée (CU1.7) ; absent pour une nouvelle question. */
   serverId?: string
 }
@@ -22,6 +26,8 @@ export interface OpenQuestion {
   durationSeconds: number
   graded: boolean
   acceptedAnswers: string[]
+  /** QM-26 : image d'illustration, présente seulement sur une question enregistrée. */
+  image?: QuestionImage | null
   /** Identifiant côté serveur d'une question déjà enregistrée (CU1.7) ; absent pour une nouvelle question. */
   serverId?: string
 }
