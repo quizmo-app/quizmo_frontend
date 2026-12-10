@@ -19,12 +19,16 @@ import type { LeaderboardRepository, ParticipantTokenStore } from '@/features/le
 import { HttpLeaderboardRepository } from '@/features/leaderboard/infrastructure/http/HttpLeaderboardRepository'
 import { LocalParticipantTokenStore } from '@/features/leaderboard/infrastructure/LocalParticipantTokenStore'
 import { MockLeaderboardRepository } from '@/features/leaderboard/infrastructure/mock/MockLeaderboardRepository'
+import type { LiveSessionGateway, StudentLiveGateway } from '@/features/live-quiz/domain/LiveSessionGateway'
+import { HttpLiveSessionGateway, HttpStudentLiveGateway } from '@/features/live-quiz/infrastructure/http/HttpLiveSessionGateway'
+import { MockLiveSessionGateway, MockStudentLiveGateway } from '@/features/live-quiz/infrastructure/mock/MockLiveSessionGateway'
 import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
 import { HttpQuestionImageRepository } from '@/features/quiz/infrastructure/http/HttpQuestionImageRepository'
 import { HttpQuizRepository } from '@/features/quiz/infrastructure/http/HttpQuizRepository'
 import { MockQuestionImageRepository } from '@/features/quiz/infrastructure/mock/MockQuestionImageRepository'
 import { MockQuizRepository } from '@/features/quiz/infrastructure/mock/MockQuizRepository'
 import { SCENARIO_IDS } from '@/mocks/server/fixtures'
+import { LiveQuizSimulation } from '@/mocks/server/liveQuizSimulation'
 import { MOCK_LEADERBOARD } from '@/mocks/server/leaderboardSession'
 import { MockServer } from '@/mocks/server/MockServer'
 
@@ -37,6 +41,11 @@ export interface Dependencies {
   questionImageRepository: QuestionImageRepository
   insertionRepository: InsertionRepository
   sessionGateway: SessionGateway
+  /** QM-19 : séance en direct, côté enseignant et côté étudiant. */
+  liveSessionGateway: LiveSessionGateway
+  studentLiveGateway: StudentLiveGateway
+  /** Jetons lus par l'écran de jeu (QM-19) : le vrai stockage en HTTP, un jeton de démo en mock. */
+  liveParticipantTokens: ParticipantTokenStore
   leaderboardRepository: LeaderboardRepository
   participantTokens: ParticipantTokenStore
   /** Outils de démonstration, présents uniquement en mode mock. */
@@ -69,6 +78,7 @@ export function createDependencies(): Dependencies {
 
   if (mode === 'mock') {
     const server = new MockServer({ latencyMs: Number(import.meta.env.VITE_MOCK_LATENCY_MS ?? 400) })
+    const simulation = new LiveQuizSimulation()
     const participantTokens = new LocalParticipantTokenStore()
     return {
       courseRepository: new MockCourseRepository(server),
@@ -78,6 +88,10 @@ export function createDependencies(): Dependencies {
       questionImageRepository: new MockQuestionImageRepository(server),
       insertionRepository: new MockInsertionRepository(server),
       sessionGateway: new MockSessionGateway(server),
+      liveSessionGateway: new MockLiveSessionGateway(simulation),
+      studentLiveGateway: new MockStudentLiveGateway(simulation),
+      // Démo : /seance/<n'importe quel id>/jouer ouvre une séance simulée, sans jeton à déposer.
+      liveParticipantTokens: { get: () => 'jeton-demo', set: () => undefined, remove: () => undefined },
       leaderboardRepository: new MockLeaderboardRepository(server),
       participantTokens,
       devTools: {
@@ -129,6 +143,8 @@ export function createDependencies(): Dependencies {
   }
 
   if (mode === 'http') {
+    // Même clé `localStorage` (`quizmo.participants`) pour le jeu (QM-19) et le classement (QM-40).
+    const participantTokens = new LocalParticipantTokenStore()
     // Back-end FastAPI réel, via le proxy Vite `/api` → http://localhost:8000 (pas d'outils de démo).
     return {
       courseRepository: new HttpCourseRepository(),
@@ -138,8 +154,11 @@ export function createDependencies(): Dependencies {
       questionImageRepository: new HttpQuestionImageRepository(),
       insertionRepository: new HttpInsertionRepository(),
       sessionGateway: new HttpSessionGateway(),
+      liveSessionGateway: new HttpLiveSessionGateway(),
+      studentLiveGateway: new HttpStudentLiveGateway(),
+      liveParticipantTokens: participantTokens,
       leaderboardRepository: new HttpLeaderboardRepository(),
-      participantTokens: new LocalParticipantTokenStore(),
+      participantTokens,
     }
   }
 
