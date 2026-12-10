@@ -4,6 +4,9 @@ export const paths = {
   course: (courseId: string) => `/cours/${encodeURIComponent(courseId)}`,
   presentation: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/presenter`,
   courseEditor: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/editer`,
+  /** CU1.7 : modifier un quiz du cours. */
+  editQuiz: (courseId: string, quizId: string) =>
+    `/cours/${encodeURIComponent(courseId)}/quiz/${encodeURIComponent(quizId)}/modifier`,
   login: (redirectTo?: string) =>
     redirectTo ? `/connexion?redirection=${encodeURIComponent(redirectTo)}` : '/connexion',
 }

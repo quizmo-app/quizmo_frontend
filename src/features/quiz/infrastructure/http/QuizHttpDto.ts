@@ -6,9 +6,10 @@
  * Valeurs envoyées ou déduites faute d'équivalent dans le domaine :
  *  - `sensibleCasse` (LIBRE) → toujours false (le formulaire ne propose pas l'option)
  *  - `afterPage` du quiz créé → `insertion.apresPage` de la réponse, sinon la page demandée
- *  - question de type RELIER → non prise en charge par le domaine (MCQ / OPEN uniquement)
+ *  - question de type RELIER → non éditable par le domaine (MCQ / OPEN uniquement) : à la modification
+ *    (CU1.7, PUT /api/quiz/{id}) elle est relue en `PreservedQuestion` et renvoyée telle quelle
  */
-import type { NewQuiz, Question, Quiz } from '../../domain/Quiz'
+import type { EditableQuestion, NewQuiz, Question, Quiz, QuizDetail, QuizUpdate } from '../../domain/Quiz'
 
 interface QcmConfigurationHttpDto {
   options: { id: string; libelle: string; correcte: boolean }[]
@@ -32,7 +33,14 @@ export interface QuizCreateHttpDto {
   questions: QuestionHttpDto[]
 }
 
-/** Réponse 201 de POST /api/cours/{id}/quiz (et de GET /api/quiz/{id}). */
+/** Corps de PUT /api/quiz/{id} (CU1.7) : le quiz entier, sans sa position ; `idQuestion` garde une question existante. */
+export interface QuizUpdateHttpDto {
+  titre: string
+  dureeDefaut: number
+  questions: ({ idQuestion?: number } & (QuestionHttpDto | { type: string; enonce: string; duree: number; configuration: unknown }))[]
+}
+
+/** Réponse 201 de POST /api/cours/{id}/quiz, et 200 de GET et PUT /api/quiz/{id}. */
 export interface QuizDetailHttpDto {
   idQuiz: number
   idCours: number
@@ -80,34 +88,74 @@ function toQuestionHttpDto(question: Question): QuestionHttpDto {
   }
 }
 
-export function toQuiz(dto: QuizDetailHttpDto, requestedAfterPage: number): Quiz {
-  const questions: Question[] = []
-  for (const q of dto.questions) {
-    if (q.type === 'QCM') {
-      questions.push({
-        id: String(q.idQuestion),
-        type: 'MCQ',
-        statement: q.enonce,
-        durationSeconds: q.duree,
-        allowMultiple: q.configuration.choixMultiple,
-        options: q.configuration.options.map((o) => ({ id: o.id, label: o.libelle, correct: o.correcte })),
-      })
-    } else if (q.type === 'LIBRE') {
-      questions.push({
-        id: String(q.idQuestion),
-        type: 'OPEN',
-        statement: q.enonce,
-        durationSeconds: q.duree,
-        graded: q.configuration.note,
-        acceptedAnswers: q.configuration.reponsesAcceptees,
-      })
+type QuestionDetailHttpDto = QuizDetailHttpDto['questions'][number]
+
+function toEditableQuestion(q: QuestionDetailHttpDto): EditableQuestion {
+  const id = String(q.idQuestion)
+  if (q.type === 'QCM') {
+    return {
+      id,
+      serverId: id,
+      type: 'MCQ',
+      statement: q.enonce,
+      durationSeconds: q.duree,
+      allowMultiple: q.configuration.choixMultiple,
+      options: q.configuration.options.map((o) => ({ id: o.id, label: o.libelle, correct: o.correcte })),
     }
   }
+  if (q.type === 'LIBRE') {
+    return {
+      id,
+      serverId: id,
+      type: 'OPEN',
+      statement: q.enonce,
+      durationSeconds: q.duree,
+      graded: q.configuration.note,
+      acceptedAnswers: q.configuration.reponsesAcceptees,
+    }
+  }
+  return {
+    id,
+    serverId: id,
+    type: 'PRESERVED',
+    kindLabel: q.type === 'RELIER' ? 'Points à relier' : 'Autre type de question',
+    statement: q.enonce,
+    durationSeconds: q.duree,
+    payload: { type: q.type, enonce: q.enonce, duree: q.duree, configuration: q.configuration },
+  }
+}
+
+export function toQuiz(dto: QuizDetailHttpDto, requestedAfterPage: number): Quiz {
+  const questions = dto.questions.map(toEditableQuestion).filter((q): q is Question => q.type !== 'PRESERVED')
   return {
     id: String(dto.idQuiz),
     courseId: String(dto.idCours),
     title: dto.titre,
     afterPage: dto.insertion?.apresPage ?? requestedAfterPage,
     questions,
+  }
+}
+
+/** CU1.7 : GET / PUT /api/quiz/{id} → quiz à modifier (questions dans l'ordre `ordre`). */
+export function toQuizDetail(dto: QuizDetailHttpDto): QuizDetail {
+  return {
+    id: String(dto.idQuiz),
+    courseId: String(dto.idCours),
+    title: dto.titre,
+    defaultDurationSeconds: dto.dureeDefaut,
+    afterPage: dto.insertion?.apresPage ?? null,
+    questions: [...dto.questions].sort((a, b) => a.ordre - b.ordre).map(toEditableQuestion),
+  }
+}
+
+export function toQuizUpdateHttpDto(update: QuizUpdate): QuizUpdateHttpDto {
+  return {
+    titre: update.title.trim(),
+    dureeDefaut: update.defaultDurationSeconds,
+    questions: update.questions.map((question) => {
+      const idQuestion = question.serverId !== undefined ? Number(question.serverId) : undefined
+      const body = question.type === 'PRESERVED' ? (question.payload as QuestionHttpDto) : toQuestionHttpDto(question)
+      return idQuestion !== undefined ? { idQuestion, ...body } : body
+    }),
   }
 }
