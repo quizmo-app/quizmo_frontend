@@ -37,6 +37,8 @@ function fakeRepository(update: QuizRepository['updateQuiz']): QuizRepository & 
     },
     deleteQuiz: () => Promise.resolve(),
     duplicateQuiz: () => Promise.reject(new Error('non utilisé')),
+    getBareme: () => Promise.reject(new Error('non utilisé')),
+    updateBareme: () => Promise.reject(new Error('non utilisé')),
   }
   return repository
 }

@@ -1,5 +1,6 @@
 import type { MockServer } from '@/mocks/server/MockServer'
 import { withAppErrors } from '@/shared/infrastructure/http/ApiError'
+import type { BaremeUpdate, QuizBareme } from '../../domain/Bareme'
 import type { NewQuiz, Quiz, QuizDetail, QuizUpdate } from '../../domain/Quiz'
 import type { QuizRepository } from '../../domain/QuizRepository'
 import type { DuplicationRequest } from '../../domain/quizDuplication'
@@ -16,6 +17,14 @@ export class MockQuizRepository implements QuizRepository {
 
   createQuiz(courseId: string, quiz: NewQuiz): Promise<Quiz> {
     return withAppErrors(async () => toQuiz(await this.server.createQuiz(courseId, toNewQuizDto(quiz))))
+  }
+
+  getBareme(quizId: string): Promise<QuizBareme> {
+    return withAppErrors(() => this.server.getBareme(quizId))
+  }
+
+  updateBareme(quizId: string, bareme: BaremeUpdate): Promise<QuizBareme> {
+    return withAppErrors(() => this.server.updateBareme(quizId, bareme))
   }
 
   getQuiz(quizId: string): Promise<QuizDetail> {
