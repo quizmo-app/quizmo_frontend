@@ -6,10 +6,12 @@ import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
 import { PlayPage } from '@/features/live-quiz/ui/play/PlayPage'
+import { LeaderboardPage } from '@/features/leaderboard/ui/LeaderboardPage'
 import { EditQuizPage } from '@/features/quiz/ui/edit/EditQuizPage'
 import { QuizPreviewPage } from '@/features/quiz/ui/preview/QuizPreviewPage'
 import { paths } from '@/shared/routing/paths'
 import { createDependencies, type Dependencies } from './di/container'
+import { LeaderboardDevPanel } from './LeaderboardDevPanel'
 import { MockDevPanel } from './MockDevPanel'
 
 /**
@@ -31,6 +33,7 @@ function createAppRouter({
   sessionGateway,
   liveSessionGateway,
   studentLiveGateway,
+  leaderboardRepository,
   participantTokens,
   devTools,
 }: Dependencies) {
@@ -78,6 +81,18 @@ function createAppRouter({
     },
     { path: '/cours/:courseId/quiz/:quizId/modifier', element: <EditQuizPage repository={quizRepository} /> },
     { path: '/cours/:courseId/quiz/:quizId/apercu', element: <QuizPreviewPage repository={quizRepository} /> },
+    { path: '/cours/:courseId/presenter', element: <PresentationPage repository={presentationRepository} /> },
+    {
+      // Écran étudiant CU3.4 (QM-40), hors du tableau de bord enseignant.
+      path: '/seance/:sessionId/classement',
+      element: (
+        <LeaderboardPage
+          repository={leaderboardRepository}
+          tokens={participantTokens}
+          footer={devTools ? (reload) => <LeaderboardDevPanel devTools={devTools} onChanged={reload} /> : undefined}
+        />
+      ),
+    },
     { path: '/connexion', element: <LoginPage gateway={sessionGateway} /> },
     { path: '*', element: <Navigate to={paths.dashboard} replace /> },
   ])

@@ -6,6 +6,8 @@ export const paths = {
   courseEditor: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/editer`,
   /** QM-19 : écran de l'étudiant pendant la séance (smartphone). */
   play: (sessionId: string) => `/seance/${encodeURIComponent(sessionId)}/jouer`,
+  /** Écran étudiant (CU3.4) : classement d'une séance de quiz. */
+  sessionLeaderboard: (sessionId: string) => `/seance/${encodeURIComponent(sessionId)}/classement`,
   /** CU1.10 (QM-27) : prévisualiser un quiz comme l'étudiant le verra. */
   previewQuiz: (courseId: string, quizId: string) =>
     `/cours/${encodeURIComponent(courseId)}/quiz/${encodeURIComponent(quizId)}/apercu`,
