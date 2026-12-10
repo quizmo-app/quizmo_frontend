@@ -13,8 +13,9 @@ export function toInsertion(dto: InsertionDto): Insertion {
   return {
     id: dto.id,
     kind: dto.type === 'QUIZ' ? 'quiz' : 'leaderboard',
-    quizId: dto.type === 'QUIZ' ? dto.id : undefined,
     title: dto.titre,
+    // Le mock identifie l'insertion d'un quiz par l'identifiant du quiz lui-même.
+    quizId: dto.type === 'QUIZ' ? dto.id : undefined,
     questionCount: dto.nb_questions,
     afterPage: dto.after_page,
     order: dto.ordre,

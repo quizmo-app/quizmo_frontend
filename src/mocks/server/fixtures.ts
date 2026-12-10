@@ -48,6 +48,12 @@ export interface MockPresentation {
 
 const p = (titre: string, ...points: string[]) => ({ titre, points })
 
+/** Quiz des scénarios CU1.7 inaccessibles depuis l'éditeur (quiz d'un autre enseignant, quiz inexistant). */
+export const SCENARIO_QUIZ_IDS = {
+  otherOwner: 'q-proba-autre',
+  unknown: 'q-inexistant',
+}
+
 export const SCENARIO_IDS = {
   nominal: 'c-algo-tris',
   resume: 'c-reseaux-osi',
@@ -210,7 +216,8 @@ export const courseFixtures: MockCourse[] = [
     dateMaj: '2026-11-01T10:00:00Z',
     accent: '#a855f7',
     versions: [{ numero: 1, estCourante: true, pages: [p('Probabilités')] }],
-    insertions: [],
+    // Quiz d'un autre enseignant : sa modification ou sa suppression est refusée (CU1.7 R17-05, R17-14).
+    insertions: [{ id: SCENARIO_QUIZ_IDS.otherOwner, type: 'QUIZ', apresPage: 1, ordre: 1, titre: 'Loi binomiale', nbQuestions: 2 }],
   },
 ]
 

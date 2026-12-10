@@ -17,25 +17,6 @@ export function QuizSlide({ quiz, onLaunch, disabled }: { quiz: QuizItem; onLaun
   )
 }
 
-/**
- * État « QuizEnCours » : étape « 2. RÉPONDRE », emplacement réservé au CU2.2.
- * Seule la clôture du quiz permet de reprendre la navigation.
- */
-export function QuizRunningPlaceholder({ quiz, onClose }: { quiz: QuizItem; onClose: () => void }) {
-  return (
-    <StageFrame step="2. RÉPONDRE" dashed>
-      <h2 className="typo-display-lg text-ink">{quiz.title}</h2>
-      <p className="mt-(--space-4) max-w-xl typo-body text-ink-muted">
-        Le déroulement du quiz (code PIN, compte à rebours, réponses) sera fourni par le CU2.2. Clôturez le quiz pour
-        reprendre la navigation dans le cours.
-      </p>
-      <Button variant="secondary" size="lg" className="mt-(--space-7)" onClick={onClose}>
-        Clôturer le quiz
-      </Button>
-    </StageFrame>
-  )
-}
-
 /** Conteneur plein écran de séance : surface-200, radius-lg, étiquette d'étape en style `label`. */
 export function StageFrame({
   step,

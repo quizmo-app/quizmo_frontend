@@ -7,13 +7,22 @@ import { AppError } from '@/shared/domain/AppError'
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
+  /** 400 `VALIDATION` : un détail par champ en faute (`champ` au format du contrat, ex. `questions[0].enonce`). */
+  readonly details: ApiErrorDetail[]
 
-  constructor(status: number, code?: string, message?: string) {
+  constructor(status: number, code?: string, message?: string, details: ApiErrorDetail[] = []) {
     super(message ?? `HTTP ${status}${code ? ` (${code})` : ''}`)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.details = details
   }
+}
+
+export interface ApiErrorDetail {
+  champ: string
+  code: string
+  message?: string
 }
 
 /** Statut 0 : la requête n'a pas abouti (coupure réseau). */
@@ -52,6 +61,12 @@ const APP_ERROR_CODE_PAR_CODE_FIL: Record<string, AppError['code']> = {
   LIBRE_SANS_REPONSE_ACCEPTEE: 'OPEN_ANSWER_REQUIRED',
   QUIZ_EN_SEANCE: 'QUIZ_IN_SESSION',
   QUESTIONS_SANS_BONNE_REPONSE: 'QUESTIONS_WITHOUT_CORRECT_ANSWER',
+  QUIZ_INTROUVABLE: 'QUIZ_NOT_FOUND',
+}
+
+/** Code domaine d'un code fil connu (ex. le code d'un détail de validation), `undefined` sinon. */
+export function appErrorCodeForWireCode(code: string): AppError['code'] | undefined {
+  return code in APP_ERROR_CODE_PAR_CODE_FIL ? APP_ERROR_CODE_PAR_CODE_FIL[code] : undefined
 }
 
 /**

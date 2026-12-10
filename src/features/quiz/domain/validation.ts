@@ -1,5 +1,5 @@
 import type { AppErrorCode } from '@/shared/domain/AppError'
-import type { McqQuestion, NewQuiz, OpenQuestion, Question } from './Quiz'
+import type { EditableQuestion, McqQuestion, NewQuiz, OpenQuestion, QuizUpdate } from './Quiz'
 
 // Bornes de durée non encore fixées par le client (réserve du cahier de recette QM-12) : valeurs provisoires.
 export const MIN_DURATION_SECONDS = 5
@@ -57,13 +57,18 @@ export function validateOpenQuestion(question: OpenQuestion): AppErrorCode[] {
   return errors
 }
 
-export function validateQuestion(question: Question): AppErrorCode[] {
-  return question.type === 'MCQ' ? validateMcqQuestion(question) : validateOpenQuestion(question)
+export function validateQuestion(question: EditableQuestion): AppErrorCode[] {
+  if (question.type === 'MCQ') return validateMcqQuestion(question)
+  if (question.type === 'OPEN') return validateOpenQuestion(question)
+  // Question conservée telle quelle (type non éditable ici) : déjà validée par le serveur.
+  return []
 }
 
 export interface QuizFormErrors {
   title: AppErrorCode | null
   position: AppErrorCode | null
+  /** Durée par défaut du quiz (contrôlée à la modification, CU1.7). */
+  defaultDuration?: AppErrorCode | null
   quiz: AppErrorCode | null
   byQuestion: Record<string, AppErrorCode[]>
 }
@@ -84,5 +89,28 @@ export function validateQuiz(quiz: NewQuiz, pageCount: number): QuizFormErrors {
 }
 
 export function isQuizFormValid(errors: QuizFormErrors): boolean {
-  return !errors.title && !errors.position && !errors.quiz && Object.keys(errors.byQuestion).length === 0
+  return (
+    !errors.title &&
+    !errors.position &&
+    !errors.defaultDuration &&
+    !errors.quiz &&
+    Object.keys(errors.byQuestion).length === 0
+  )
+}
+
+/** CU1.7 : mêmes règles de gestion qu'à la création, sans la position (elle se change dans l'éditeur de cours). */
+export function validateQuizUpdate(update: QuizUpdate): QuizFormErrors {
+  const byQuestion: Record<string, AppErrorCode[]> = {}
+  for (const question of update.questions) {
+    const errors = validateQuestion(question)
+    if (errors.length > 0) byQuestion[question.id] = errors
+  }
+
+  return {
+    title: validateQuizTitle(update.title),
+    position: null,
+    defaultDuration: validateDuration(update.defaultDurationSeconds),
+    quiz: update.questions.length === 0 ? 'QUIZ_NO_QUESTION' : null,
+    byQuestion,
+  }
 }
