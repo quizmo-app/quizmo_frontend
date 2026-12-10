@@ -5,6 +5,7 @@ import { PresentationPage } from '@/features/course-presentation/ui/Presentation
 import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
+import { QuestionResultsPage } from '@/features/question-results/ui/QuestionResultsPage'
 import { QuizBaremePage } from '@/features/quiz/ui/QuizBaremePage'
 import { PlayPage } from '@/features/live-quiz/ui/play/PlayPage'
 import { LeaderboardPage } from '@/features/leaderboard/ui/LeaderboardPage'
@@ -32,6 +33,7 @@ function createAppRouter({
   quizRepository,
   questionImageRepository,
   insertionRepository,
+  questionResultsRepository,
   sessionGateway,
   liveSessionGateway,
   studentLiveGateway,
@@ -95,6 +97,10 @@ function createAppRouter({
           footer={devTools ? (reload) => <LeaderboardDevPanel devTools={devTools} onChanged={reload} /> : undefined}
         />
       ),
+    },
+    {
+      path: '/seances/:sessionId/questions/:questionId/resultats',
+      element: <QuestionResultsPage repository={questionResultsRepository} />,
     },
     { path: '/quiz/:quizId/bareme', element: <QuizBaremePage repository={quizRepository} /> },
     { path: '/connexion', element: <LoginPage gateway={sessionGateway} /> },

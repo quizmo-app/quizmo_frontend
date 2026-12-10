@@ -7,6 +7,7 @@ import type {
   StructurePositionsDto,
 } from '@/features/courses/infrastructure/CourseDto'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
+import type { QuestionResults } from '@/features/question-results/domain/QuestionResults'
 import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
 import type { BaremeUpdate, QuizBareme } from '@/features/quiz/domain/Bareme'
 import type { ClassementDto } from '@/features/leaderboard/infrastructure/LeaderboardDto'
@@ -246,6 +247,107 @@ export class MockServer {
     // Idempotent : clôturer une présentation déjà clôturée n'est pas une erreur.
     this.presentations = this.presentations.filter((p) => p.id !== presentationId)
     this.persistPresentations()
+  }
+
+  // ───────────────────────────── QM-21 : GET /api/sessions/{id}/questions/{id}/resultats ─────────────────────────────
+
+  async getQuestionResults(sessionId: string, questionId: string): Promise<QuestionResults> {
+    await this.simulateNetwork()
+    this.requireSession()
+    if (sessionId === 'inconnu' || questionId === 'inconnu') throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+    if (questionId === 'en-cours') throw new ApiError(409, 'QUESTION_NON_CLOSE')
+
+    if (questionId === 'vide') {
+      return {
+        questionId,
+        type: 'QCM',
+        statement: 'Quelle est la complexité d’une recherche dichotomique ?',
+        participantCount: 4,
+        responseCount: 0,
+        successRate: 0,
+        averageTimeSeconds: null,
+        optionDistribution: [
+          { optionId: 'a', label: 'O(log n)', count: 0, percentage: 0, correct: true },
+          { optionId: 'b', label: 'O(n)', count: 0, percentage: 0, correct: false },
+        ],
+        pairDistribution: null,
+        openDistribution: null,
+      }
+    }
+
+    if (questionId === 'relier') {
+      return {
+        questionId,
+        type: 'RELIER',
+        statement: 'Reliez chaque algorithme à sa complexité moyenne',
+        participantCount: 10,
+        responseCount: 10,
+        successRate: 70,
+        averageTimeSeconds: 11.2,
+        optionDistribution: null,
+        pairDistribution: [
+          { left: 'Tri fusion', right: 'O(n log n)', percentage: 90 },
+          { left: 'Recherche linéaire', right: 'O(n)', percentage: 80 },
+          { left: 'Accès tableau', right: 'O(1)', percentage: 100 },
+        ],
+        openDistribution: null,
+      }
+    }
+
+    if (questionId === 'libre') {
+      return {
+        questionId,
+        type: 'LIBRE',
+        statement: 'Quelle est la complexité du tri rapide dans le pire cas ?',
+        participantCount: 20,
+        responseCount: 18,
+        successRate: 55,
+        averageTimeSeconds: 9.5,
+        optionDistribution: null,
+        pairDistribution: null,
+        openDistribution: [
+          { answer: 'O(n²)', count: 11, percentage: 61, correct: true },
+          { answer: 'O(n log n)', count: 5, percentage: 28, correct: false },
+          { answer: 'Autres', count: 2, percentage: 11, correct: null },
+        ],
+      }
+    }
+
+    if (questionId === 'sondage') {
+      return {
+        questionId,
+        type: 'QCM',
+        statement: 'Avez-vous trouvé ce chapitre clair ?',
+        participantCount: 25,
+        responseCount: 25,
+        successRate: null,
+        averageTimeSeconds: null,
+        optionDistribution: [
+          { optionId: 'a', label: 'Oui, très clair', count: 17, percentage: 68, correct: null },
+          { optionId: 'b', label: 'À revoir', count: 6, percentage: 24, correct: null },
+          { optionId: 'c', label: 'Pas encore', count: 2, percentage: 8, correct: null },
+        ],
+        pairDistribution: null,
+        openDistribution: null,
+      }
+    }
+
+    return {
+      questionId,
+      type: 'QCM',
+      statement: 'Quelle est la complexité du tri fusion ?',
+      participantCount: 4,
+      responseCount: 3,
+      successRate: 50,
+      averageTimeSeconds: 8.4,
+      optionDistribution: [
+        { optionId: 'a', label: 'O(n log n)', count: 2, percentage: 67, correct: true },
+        { optionId: 'b', label: 'O(n²)', count: 1, percentage: 33, correct: false },
+        { optionId: 'c', label: 'O(1)', count: 0, percentage: 0, correct: false },
+      ],
+      pairDistribution: null,
+      openDistribution: null,
+    }
   }
 
   // ───────────────────────────── POST /cours (CU1.2) ─────────────────────────────

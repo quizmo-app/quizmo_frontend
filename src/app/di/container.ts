@@ -14,6 +14,9 @@ import {
 import type { InsertionRepository } from '@/features/insertion/domain/InsertionRepository'
 import { HttpInsertionRepository } from '@/features/insertion/infrastructure/http/HttpInsertionRepository'
 import { MockInsertionRepository } from '@/features/insertion/infrastructure/mock/MockInsertionRepository'
+import type { QuestionResultsRepository } from '@/features/question-results/domain/QuestionResultsRepository'
+import { HttpQuestionResultsRepository } from '@/features/question-results/infrastructure/http/HttpQuestionResultsRepository'
+import { MockQuestionResultsRepository } from '@/features/question-results/infrastructure/mock/MockQuestionResultsRepository'
 import type { QuestionImageRepository } from '@/features/quiz/domain/QuestionImageRepository'
 import type { LeaderboardRepository, ParticipantTokenStore } from '@/features/leaderboard/domain/LeaderboardRepository'
 import { HttpLeaderboardRepository } from '@/features/leaderboard/infrastructure/http/HttpLeaderboardRepository'
@@ -40,6 +43,7 @@ export interface Dependencies {
   quizRepository: QuizRepository
   questionImageRepository: QuestionImageRepository
   insertionRepository: InsertionRepository
+  questionResultsRepository: QuestionResultsRepository
   sessionGateway: SessionGateway
   /** QM-19 : séance en direct, côté enseignant et côté étudiant. */
   liveSessionGateway: LiveSessionGateway
@@ -87,6 +91,7 @@ export function createDependencies(): Dependencies {
       quizRepository: new MockQuizRepository(server),
       questionImageRepository: new MockQuestionImageRepository(server),
       insertionRepository: new MockInsertionRepository(server),
+      questionResultsRepository: new MockQuestionResultsRepository(server),
       sessionGateway: new MockSessionGateway(server),
       liveSessionGateway: new MockLiveSessionGateway(simulation),
       studentLiveGateway: new MockStudentLiveGateway(simulation),
@@ -153,6 +158,7 @@ export function createDependencies(): Dependencies {
       quizRepository: new HttpQuizRepository(),
       questionImageRepository: new HttpQuestionImageRepository(),
       insertionRepository: new HttpInsertionRepository(),
+      questionResultsRepository: new HttpQuestionResultsRepository(),
       sessionGateway: new HttpSessionGateway(),
       liveSessionGateway: new HttpLiveSessionGateway(),
       studentLiveGateway: new HttpStudentLiveGateway(),
