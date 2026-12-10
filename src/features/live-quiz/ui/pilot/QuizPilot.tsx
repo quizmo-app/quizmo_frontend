@@ -100,7 +100,8 @@ export function QuizPilot({
 
     case 'ready': {
       const next = state.nextOrder <= total ? pilot.questionAt(state.nextOrder) : null
-      step = state.closed ? `Question ${state.closed.order} sur ${total} · correction` : 'Prêt à démarrer'
+      const poll = state.results?.poll === true
+      step = state.closed ? `Question ${state.closed.order} sur ${total} · ${poll ? 'réponses' : 'correction'}` : 'Prêt à démarrer'
       body = (
         <div className="grid w-full gap-(--space-6) text-left lg:grid-cols-[2fr_1fr]">
           <section aria-label="Résultats de la question">
@@ -132,7 +133,7 @@ export function QuizPilot({
             )}
           </section>
           <aside className="flex flex-col gap-(--space-4)">
-            {state.closed && (
+            {state.closed && !poll && (
               <div>
                 <h3 className="typo-label text-accent">Classement</h3>
                 <div className="mt-(--space-2)">
@@ -212,13 +213,23 @@ export function QuizPilot({
     }
 
     case 'finished':
-      step = 'Podium'
+      step = state.ranking.length === 0 ? 'Fin du quiz' : 'Podium'
       body = (
         <>
-          <h2 className="typo-display-lg text-ink">Bravo à tous !</h2>
-          <div className="mt-(--space-6)">
-            <Podium ranking={state.ranking} />
-          </div>
+          {state.ranking.length === 0 ? (
+            // Sondage (QM-24 RB-14) : la séance se termine sans classement.
+            <>
+              <h2 className="typo-display-lg text-ink">Merci pour vos réponses !</h2>
+              <p className="mt-(--space-3) typo-h2 text-ink-muted">Ce quiz n’a pas de classement.</p>
+            </>
+          ) : (
+            <>
+              <h2 className="typo-display-lg text-ink">Bravo à tous !</h2>
+              <div className="mt-(--space-6)">
+                <Podium ranking={state.ranking} />
+              </div>
+            </>
+          )}
           {state.ranking.length > 3 && (
             <div className="mx-auto mt-(--space-5) w-full max-w-md text-left">
               <RankingList ranking={state.ranking.slice(3)} limit={7} />

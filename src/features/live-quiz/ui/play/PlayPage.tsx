@@ -76,6 +76,15 @@ function Screen({
     )
   }
 
+  if (state.phase === 'ended' && state.poll) {
+    return (
+      <Centered>
+        <p className="typo-label text-accent">Sondage terminé</p>
+        <p className="mt-(--space-2) typo-display-lg text-ink">Merci pour vos réponses !</p>
+      </Centered>
+    )
+  }
+
   if (state.phase === 'ended') {
     return (
       <Centered>
@@ -89,6 +98,17 @@ function Screen({
   }
 
   const { question } = state
+
+  if (state.phase === 'result' && state.result?.poll) {
+    return (
+      <Centered>
+        <p className="typo-display-lg text-ink" role="status">
+          {state.result.answered ? 'Réponse enregistrée' : 'Pas de réponse'}
+        </p>
+        <p className="mt-(--space-3) typo-body text-ink-muted">Ce quiz est un sondage : aucune réponse n’est juste ou fausse.</p>
+      </Centered>
+    )
+  }
 
   if (state.phase === 'result' && state.result) {
     const { result } = state

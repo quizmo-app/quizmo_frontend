@@ -37,6 +37,7 @@ const run = (events: PilotEvent[], from: PilotState = initialPilotState) => even
 const ended: LiveEvent = {
   type: 'question-ended',
   questionId: '11',
+  poll: false,
   correctChoiceIds: ['a'],
   distribution: [
     { id: 'a', label: 'Oui', correct: true, count: 1 },
@@ -75,6 +76,17 @@ describe('pilotage d’une question (QM-19)', () => {
     if (state.phase !== 'ready') return
     expect(state.results?.correctChoiceIds).toEqual(['a'])
     expect(state.ranking).toEqual([{ rank: 1, pseudo: 'Zoé', score: 950 }])
+  })
+
+  it('sondage : les résultats sont marqués comme tels, sans bonne réponse (QM-24 RB-14)', () => {
+    const state = run([
+      { type: 'SESSION_SYNCED', session: session() },
+      live({ type: 'question-started', question: question('11', 1) }),
+      live({ ...ended, poll: true, correctChoiceIds: [], distribution: ended.type === 'question-ended' ? ended.distribution.map((t) => ({ ...t, correct: false })) : [] }),
+    ])
+    if (state.phase !== 'ready') throw new Error(state.phase)
+    expect(state.results).toMatchObject({ poll: true, correctChoiceIds: [] })
+    expect(state.ranking).toEqual([])
   })
 
   it('la réponse de « Clore » peut arriver avant ou après question:fin (RP-07)', () => {

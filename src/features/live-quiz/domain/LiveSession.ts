@@ -76,6 +76,8 @@ export type LiveEvent =
   | {
       type: 'question-ended'
       questionId: string
+      /** Quiz en mode Sondage (QM-24 RB-14) : pas de bonne réponse ni de classement. */
+      poll: boolean
       correctChoiceIds: string[]
       distribution: ChoiceTally[]
       answers: number
@@ -85,6 +87,8 @@ export type LiveEvent =
   | {
       type: 'my-result'
       questionId: string
+      /** Quiz en mode Sondage : la réponse est enregistrée, ni juste ni fausse. */
+      poll: boolean
       correctChoiceIds: string[]
       answered: boolean
       correct: boolean

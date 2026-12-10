@@ -64,10 +64,19 @@ describe('écran étudiant (QM-19)', () => {
   it('résultat (juste/faux, points, score total), puis fin de séance (RP-06, RP-14)', () => {
     const result = run([
       live({ type: 'question-started', question }),
-      live({ type: 'my-result', questionId: '11', correctChoiceIds: ['a'], answered: true, correct: true, points: 940, totalScore: 940 }),
+      live({ type: 'my-result', questionId: '11', poll: false, correctChoiceIds: ['a'], answered: true, correct: true, points: 940, totalScore: 940 }),
     ])
     expect(result).toMatchObject({ phase: 'result', totalScore: 940, result: { correct: true, points: 940 } })
     expect(playReducer(result, live({ type: 'session-ended', ranking: [] })).phase).toBe('ended')
+  })
+
+  it('sondage : le résultat est marqué comme tel et l’écran de fin le sait (QM-24 RB-14)', () => {
+    const result = run([
+      live({ type: 'question-started', question }),
+      live({ type: 'my-result', questionId: '11', poll: true, correctChoiceIds: [], answered: true, correct: false, points: 0, totalScore: 0 }),
+    ])
+    expect(result).toMatchObject({ phase: 'result', poll: true, result: { poll: true, answered: true } })
+    expect(playReducer(result, live({ type: 'session-ended', ranking: [] }))).toMatchObject({ phase: 'ended', poll: true })
   })
 
   it('une question « réponse libre » ne se répond pas depuis le téléphone (le back n’évalue que les QCM)', () => {

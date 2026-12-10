@@ -128,6 +128,7 @@ export function toLiveEvent(message: MessageDirectHttpDto): LiveEvent | null {
         return {
           type: 'question-ended',
           questionId: str(d.idQuestion),
+          poll: d.sondage === true,
           correctChoiceIds: list(d.bonneReponse).map(str),
           distribution: d.repartition.map((r) => {
             const row = record(r)
@@ -140,6 +141,7 @@ export function toLiveEvent(message: MessageDirectHttpDto): LiveEvent | null {
       return {
         type: 'my-result',
         questionId: str(d.idQuestion),
+        poll: d.sondage === true,
         correctChoiceIds: list(d.bonneReponse).map(str),
         answered: d.aRepondu === true,
         correct: d.estCorrecte === true,
