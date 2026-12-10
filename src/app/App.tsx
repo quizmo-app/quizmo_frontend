@@ -6,6 +6,8 @@ import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
 import { LeaderboardPage } from '@/features/leaderboard/ui/LeaderboardPage'
+import { EditQuizPage } from '@/features/quiz/ui/edit/EditQuizPage'
+import { QuizPreviewPage } from '@/features/quiz/ui/preview/QuizPreviewPage'
 import { paths } from '@/shared/routing/paths'
 import { createDependencies, type Dependencies } from './di/container'
 import { LeaderboardDevPanel } from './LeaderboardDevPanel'
@@ -57,8 +59,16 @@ function createAppRouter({
     },
     {
       path: '/cours/:courseId/editer',
-      element: <CourseEditorPage repository={courseRepository} thumbnails={pageThumbnailRenderer} />,
+      element: (
+        <CourseEditorPage
+          repository={courseRepository}
+          quizRepository={quizRepository}
+          thumbnails={pageThumbnailRenderer}
+        />
+      ),
     },
+    { path: '/cours/:courseId/quiz/:quizId/modifier', element: <EditQuizPage repository={quizRepository} /> },
+    { path: '/cours/:courseId/quiz/:quizId/apercu', element: <QuizPreviewPage repository={quizRepository} /> },
     { path: '/cours/:courseId/presenter', element: <PresentationPage repository={presentationRepository} /> },
     {
       // Écran étudiant CU3.4 (QM-40), hors du tableau de bord enseignant.
