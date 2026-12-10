@@ -11,6 +11,7 @@
  */
 import type { EditableQuestion, NewQuiz, Question, Quiz, QuizDetail, QuizUpdate } from '../../domain/Quiz'
 import type { DuplicationRequest } from '../../domain/quizDuplication'
+import { toQuestionImage, type ImageQuestionDto } from '../QuestionImageDto'
 
 interface QcmConfigurationHttpDto {
   options: { id: string; libelle: string; correcte: boolean }[]
@@ -49,7 +50,8 @@ export interface QuizDetailHttpDto {
   mode: string
   dureeDefaut: number
   insertion: { idInsertion: number; idVersion: number; apresPage: number } | null
-  questions: ({ idQuestion: number; ordre: number } & (
+  /** `image` : QM-26, absente ou null pour une question sans image. */
+  questions: ({ idQuestion: number; ordre: number; image?: ImageQuestionDto | null } & (
     | { type: 'QCM'; enonce: string; duree: number; configuration: QcmConfigurationHttpDto }
     | { type: 'LIBRE'; enonce: string; duree: number; configuration: LibreConfigurationHttpDto }
     | { type: 'RELIER'; enonce: string; duree: number; configuration: unknown }
@@ -102,6 +104,7 @@ function toEditableQuestion(q: QuestionDetailHttpDto): EditableQuestion {
       durationSeconds: q.duree,
       allowMultiple: q.configuration.choixMultiple,
       options: q.configuration.options.map((o) => ({ id: o.id, label: o.libelle, correct: o.correcte })),
+      image: q.image ? toQuestionImage(q.image) : null,
     }
   }
   if (q.type === 'LIBRE') {
@@ -113,6 +116,7 @@ function toEditableQuestion(q: QuestionDetailHttpDto): EditableQuestion {
       durationSeconds: q.duree,
       graded: q.configuration.note,
       acceptedAnswers: q.configuration.reponsesAcceptees,
+      image: q.image ? toQuestionImage(q.image) : null,
     }
   }
   return {

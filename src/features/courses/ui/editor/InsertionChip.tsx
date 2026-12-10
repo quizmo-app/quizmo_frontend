@@ -6,7 +6,7 @@ import { FIRST_POSITION, type Insertion } from '../../domain/CourseStructure'
 /**
  * Emplacement d'un quiz ou d'un classement « après la page n ».
  * Déplacement au clavier ou à la souris : flèches (cran par cran) ou choix direct de la page (1..N).
- * Un quiz se modifie, se duplique (QM-30) ou se supprime aussi d'ici (CU1.7).
+ * Un quiz se prévisualise (CU1.10), se modifie, se duplique (QM-30) ou se supprime aussi d'ici (CU1.7).
  */
 export function InsertionChip({
   insertion,
@@ -16,6 +16,7 @@ export function InsertionChip({
   canShiftForward,
   onShift,
   onMove,
+  onPreview,
   onEdit,
   onDuplicate,
   onDelete,
@@ -27,6 +28,8 @@ export function InsertionChip({
   canShiftForward: boolean
   onShift: (direction: -1 | 1) => void
   onMove: (afterPage: number) => void
+  /** CU1.10 : ouvrir l'aperçu du quiz ; lecture seule, donc proposé même quand le cours est verrouillé. */
+  onPreview?: () => void
   /** CU1.7 : ouvrir le quiz pour le modifier (quiz uniquement). */
   onEdit?: () => void
   /** QM-30 : ouvrir la fenêtre de duplication (cours cible et position). */
@@ -88,19 +91,24 @@ export function InsertionChip({
         </div>
       )}
 
-      {!readOnly && isQuiz && (onEdit || onDuplicate || onDelete) && (
+      {isQuiz && (onPreview || (!readOnly && (onEdit || onDuplicate || onDelete))) && (
         <div className="mt-(--space-3) flex flex-wrap gap-(--space-2)">
-          {onEdit && (
+          {onPreview && (
+            <Button size="sm" variant="secondary" onClick={onPreview} aria-label={`Prévisualiser le quiz « ${insertion.title} »`}>
+              Prévisualiser
+            </Button>
+          )}
+          {!readOnly && onEdit && (
             <Button size="sm" variant="secondary" onClick={onEdit} aria-label={`Modifier le quiz « ${insertion.title} »`}>
               Modifier
             </Button>
           )}
-          {onDuplicate && (
+          {!readOnly && onDuplicate && (
             <Button size="sm" variant="secondary" onClick={onDuplicate} aria-label={`Dupliquer le quiz « ${insertion.title} »`}>
               Dupliquer
             </Button>
           )}
-          {onDelete && (
+          {!readOnly && onDelete && (
             <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Supprimer le quiz « ${insertion.title} »`}>
               Supprimer
             </Button>
