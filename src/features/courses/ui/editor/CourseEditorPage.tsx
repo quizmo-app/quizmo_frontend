@@ -1,4 +1,9 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
+import { useQuizDeletion } from '@/features/quiz/application/useQuizDeletion'
+import { useQuizDuplication } from '@/features/quiz/application/useQuizDuplication'
+import { DeleteQuizDialog } from '@/features/quiz/ui/DeleteQuizDialog'
+import { DuplicateQuizDialog } from '@/features/quiz/ui/DuplicateQuizDialog'
 import { useBlocker, useNavigate, useParams } from 'react-router'
 import { paths, type FlashState } from '@/shared/routing/paths'
 import { useFlash } from '@/shared/routing/useFlash'
@@ -22,17 +27,26 @@ import { PageThumbnail } from './PageThumbnail'
 /**
  * EF-03 → EF-06 — Éditeur de cours : miniatures des pages de la version active,
  * emplacements des quiz et classements, enregistrement de la structure.
+ * CU1.7 : chaque quiz s'y modifie (page dédiée), s'y déplace ou s'y supprime (après confirmation).
+ * QM-30 : il s'y duplique aussi, dans ce cours ou vers un autre ; la copie s'ouvre ensuite dans l'éditeur de quiz.
  */
 export function CourseEditorPage({
   repository,
+  quizRepository,
   thumbnails,
 }: {
   repository: CourseRepository
+  quizRepository: QuizRepository
   thumbnails: PageThumbnailRenderer
 }) {
   const { courseId = '' } = useParams()
   const editor = useCourseEditor(repository, courseId)
   const deletion = useCourseDeletion(repository)
+  const quizDeletion = useQuizDeletion(quizRepository)
+  const quizDuplication = useQuizDuplication(quizRepository, async () =>
+    (await repository.listMyCourses()).map((course) => ({ courseId: course.id, title: course.title, pageCount: course.pageCount })),
+  )
+  const [deletedQuizTitle, setDeletedQuizTitle] = useState<string | null>(null)
   const navigate = useNavigate()
   const flash = useFlash()
 
@@ -42,6 +56,16 @@ export function CourseEditorPage({
     ({ currentLocation, nextLocation }) =>
       editor.dirty && !leavingAfterDeletion.current && currentLocation.pathname !== nextLocation.pathname,
   )
+
+  // 401 à la suppression (R17-07) ou à la duplication (RDUP-12) d'un quiz : redirection vers la connexion,
+  // qui ramène ici ensuite.
+  const quizDeletionError = quizDeletion.error
+  const quizDuplicationError = quizDuplication.error
+  useEffect(() => {
+    if (quizDeletionError?.code !== 'UNAUTHENTICATED' && quizDuplicationError?.code !== 'UNAUTHENTICATED') return
+    leavingAfterDeletion.current = true
+    navigate(paths.login(paths.courseEditor(courseId)))
+  }, [quizDeletionError, quizDuplicationError, navigate, courseId])
 
   const { state, structure } = editor
 
@@ -102,8 +126,52 @@ export function CourseEditorPage({
         canShiftForward={editor.canShift(insertion.id, 1)}
         onShift={(direction) => editor.shift(insertion.id, direction)}
         onMove={(afterPage) => editor.moveTo(insertion.id, afterPage)}
+        onPreview={insertion.quizId ? () => navigate(paths.previewQuiz(courseId, insertion.quizId!)) : undefined}
+        onEdit={insertion.quizId ? () => navigate(paths.editQuiz(courseId, insertion.quizId!)) : undefined}
+        onDuplicate={
+          insertion.quizId
+            ? () =>
+                quizDuplication.request({
+                  quizId: insertion.quizId!,
+                  title: insertion.title,
+                  course: { courseId: structure.courseId, title: structure.title, pageCount: structure.pageCount },
+                })
+            : undefined
+        }
+        onDelete={
+          insertion.quizId
+            ? () => {
+                setDeletedQuizTitle(null)
+                quizDeletion.request({ quizId: insertion.quizId!, title: insertion.title })
+              }
+            : undefined
+        }
       />
     ))
+
+  // QM-30 : la copie s'ouvre dans l'éditeur de quiz ; « Retour au cours » mène au cours cible, où elle apparaît.
+  const confirmQuizDuplication = async () => {
+    const copy = await quizDuplication.confirm()
+    if (!copy) return
+    const where = copy.afterPage !== null ? `, après la page ${copy.afterPage}` : ''
+    const sameCourse = copy.courseId === structure.courseId
+    const navState: FlashState = {
+      flash: {
+        tone: 'success',
+        message: `Copie créée : « ${copy.title} »${sameCourse ? ' dans ce cours' : ' dans le cours choisi'}${where}. Vous pouvez l’ajuster ici.`,
+      },
+    }
+    navigate(paths.editQuiz(copy.courseId, copy.id), { state: navState })
+  }
+
+  const confirmQuizDeletion = async () => {
+    const deleted = await quizDeletion.confirm()
+    if (deleted) {
+      editor.forgetQuiz(deleted.quizId)
+      setDeletedQuizTitle(deleted.title)
+    }
+  }
+
 
   const confirmDeletion = async () => {
     const deleted = await deletion.confirm()
@@ -163,9 +231,10 @@ export function CourseEditorPage({
 
       <div className="mt-(--space-5) flex flex-col gap-(--space-3)">
         {flash && <Notice tone="success">{flash.message}</Notice>}
+        {deletedQuizTitle && <Notice tone="success">Le quiz « {deletedQuizTitle} » a été supprimé, avec ses questions.</Notice>}
         {editor.lock === 'in-session' && (
           <Notice title="Cours verrouillé pendant la séance">
-            Une présentation de ce cours est en cours. Terminez-la pour déplacer les quiz.
+            Une présentation de ce cours est en cours. Terminez-la pour modifier, déplacer ou supprimer les quiz.
           </Notice>
         )}
         {editor.lock === 'archived' && (
@@ -234,6 +303,16 @@ export function CourseEditorPage({
           </div>
         </div>
       )}
+
+      <DuplicateQuizDialog duplication={quizDuplication} onConfirm={confirmQuizDuplication} />
+
+      <DeleteQuizDialog
+        quiz={quizDeletion.pending}
+        deleting={quizDeletion.deleting}
+        error={quizDeletion.error}
+        onCancel={quizDeletion.cancel}
+        onConfirm={confirmQuizDeletion}
+      />
 
       <DeleteCourseDialog
         course={deletion.pending}
