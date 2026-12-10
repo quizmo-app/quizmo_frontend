@@ -1,12 +1,8 @@
 import type { CoursePageContent, PresentationPlan } from './PresentationPlan'
+import type { QuizSession } from './QuizSession'
 
 /**
- * Port de la fonctionnalité CU2.1. Endpoints cibles (cf. dossier de conception) :
- *  - open            → GET  /cours/{id}/presentation
- *  - getCoursePage   → GET  /cours/{id}/versions/{n}/pages/{p}
- *  - savePosition    → (endpoint non spécifié, hypothèse : PUT /presentations/{id}/position)
- *  - close           → (endpoint non spécifié, hypothèse : POST /presentations/{id}/cloture)
- *
+ * Port de la fonctionnalité CU2.1 + CU2.2 (QM-15).
  * Toutes les méthodes rejettent avec une `AppError`.
  */
 export interface PresentationRepository {
@@ -17,4 +13,17 @@ export interface PresentationRepository {
   savePosition(params: { presentationId: string; index: number }): Promise<void>
   /** Clôture la présentation et libère la version figée. */
   close(presentationId: string): Promise<void>
+
+  /** QM-15 — Lance (ou reprend) la séance du quiz courant. */
+  launchQuizSession(courseId: string): Promise<QuizSession>
+  /** QM-15 — Clôture le quiz et revient au plan de présentation. */
+  closeQuizSession(courseId: string): Promise<void>
+  /** QM-15 — Lit l'état courant d'une séance de quiz. */
+  getQuizSession(sessionId: string): Promise<QuizSession>
+  /** QM-15 — Démarre le quiz (ouvre la 1re question). */
+  startQuizSession(sessionId: string): Promise<QuizSession>
+  /** QM-15 — Annule la séance depuis la salle d'attente. */
+  cancelQuizSession(sessionId: string): Promise<QuizSession>
+  /** QM-15 — Passe à la question suivante ou termine le quiz. */
+  nextQuizQuestion(sessionId: string): Promise<QuizSession>
 }

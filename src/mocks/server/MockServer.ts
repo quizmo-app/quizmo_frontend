@@ -5,6 +5,7 @@ import type {
   StructurePositionsDto,
 } from '@/features/courses/infrastructure/CourseDto'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
+import type { QuizSession } from '@/features/course-presentation/domain/QuizSession'
 import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
 import type { NewQuizDto, QuestionDto, QuizResponseDto } from '@/features/quiz/infrastructure/QuizDto'
 import { ApiError, NETWORK_STATUS } from '@/shared/infrastructure/http/ApiError'
@@ -52,6 +53,9 @@ export class MockServer {
   private sessionTeacherId: string | null
   /** Pages ayant déjà échoué une fois (scénario réseau instable). */
   private readonly failedOnce = new Set<string>()
+  /** Séances de quiz en direct (QM-15). */
+  private readonly quizSessions = new Map<string, QuizSession>()
+  private readonly sessionPolls = new Map<string, number>()
 
   constructor(options: MockServerOptions = {}) {
     this.latencyMs = options.latencyMs ?? 400
@@ -197,6 +201,130 @@ export class MockServer {
     // Idempotent : clôturer une présentation déjà clôturée n'est pas une erreur.
     this.presentations = this.presentations.filter((p) => p.id !== presentationId)
     this.persistPresentations()
+  }
+
+  // ───────────────────────────── QM-15 : Lancer un quiz (CU2.2) ─────────────────────────────
+
+  private generateSessionCode(): string {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    const existingCodes = new Set(Array.from(this.quizSessions.values()).map((s) => s.code))
+    for (let attempt = 0; attempt < 20; attempt++) {
+      let code = ''
+      for (let i = 0; i < 6; i++) {
+        code += alphabet[Math.floor(Math.random() * alphabet.length)]
+      }
+      if (!existingCodes.has(code)) return code
+    }
+    return String(Date.now()).slice(-6).toUpperCase()
+  }
+
+  async launchQuizSession(courseId: string): Promise<QuizSession> {
+    await this.simulateNetwork()
+    const course = this.ownedCourse(courseId)
+    const presentation = this.presentations.find((p) => p.courseId === course.id)
+    if (!presentation) throw new ApiError(409, 'PRESENTATION_ETAT_INVALIDE')
+    const elements = orderPlanElements(currentVersion(course)?.pages.length ?? 0, course.insertions)
+    const current = elements[presentation.position]
+    if (!current || current.type !== 'QUIZ') throw new ApiError(409, 'PRESENTATION_ETAT_INVALIDE')
+    if ((current.nb_questions ?? 0) === 0) throw new ApiError(422, 'QUIZ_SANS_QUESTION')
+
+    // RL-09 : si une session est déjà active pour ce quiz, la reprendre avec le même code.
+    const active = Array.from(this.quizSessions.values()).find(
+      (s) => s.quizId === current.id_quiz && (s.state === 'EN_ATTENTE' || s.state === 'EN_COURS'),
+    )
+    if (active) return structuredClone(active)
+
+    const sessionId = `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    const code = this.generateSessionCode()
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://quizmo.app'
+    const session: QuizSession = {
+      sessionId,
+      quizId: current.id_quiz,
+      code,
+      link: `${origin}/rejoindre/${code}`,
+      state: 'EN_ATTENTE',
+      participantCount: 0,
+      questionCount: current.nb_questions ?? 3,
+      currentQuestion: null,
+      ranking: [],
+    }
+    this.quizSessions.set(sessionId, session)
+    this.sessionPolls.set(sessionId, 0)
+    return structuredClone(session)
+  }
+
+  async closeQuizSession(courseId: string): Promise<void> {
+    await this.simulateNetwork()
+    this.ownedCourse(courseId)
+  }
+
+  async getQuizSession(sessionId: string): Promise<QuizSession> {
+    await this.simulateNetwork()
+    this.requireSession()
+    const session = this.quizSessions.get(sessionId)
+    if (!session) throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+    const polls = (this.sessionPolls.get(sessionId) ?? 0) + 1
+    this.sessionPolls.set(sessionId, polls)
+    if (session.state === 'EN_ATTENTE' && polls >= 2 && session.participantCount === 0) {
+      session.participantCount = 2
+    }
+    return structuredClone(session)
+  }
+
+  async startQuizSession(sessionId: string): Promise<QuizSession> {
+    await this.simulateNetwork()
+    this.requireSession()
+    const session = this.quizSessions.get(sessionId)
+    if (!session) throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+    if (session.participantCount < 1) throw new ApiError(409, 'AUCUN_PARTICIPANT')
+    session.state = 'EN_COURS'
+    session.currentQuestion = {
+      questionId: `${session.quizId}-q-1`,
+      order: 1,
+      type: 'QCM',
+      statement: 'Question 1 du quiz en direct',
+      durationSeconds: 20,
+      openedAt: new Date().toISOString(),
+      state: 'EN_COURS',
+    }
+    return structuredClone(session)
+  }
+
+  async cancelQuizSession(sessionId: string): Promise<QuizSession> {
+    await this.simulateNetwork()
+    this.requireSession()
+    const session = this.quizSessions.get(sessionId)
+    if (!session) throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+    session.state = 'ANNULEE'
+    return structuredClone(session)
+  }
+
+  async nextQuizQuestion(sessionId: string): Promise<QuizSession> {
+    await this.simulateNetwork()
+    this.requireSession()
+    const session = this.quizSessions.get(sessionId)
+    if (!session) throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+    const nextOrder = (session.currentQuestion?.order ?? 0) + 1
+    if (nextOrder > session.questionCount) {
+      session.state = 'TERMINEE'
+      session.currentQuestion = null
+      session.ranking = [
+        { rank: 1, pseudo: 'Camille', score: 2650 },
+        { rank: 2, pseudo: 'Lucas', score: 2100 },
+        { rank: 2, pseudo: 'Inès', score: 2100 },
+      ]
+    } else {
+      session.currentQuestion = {
+        questionId: `${session.quizId}-q-${nextOrder}`,
+        order: nextOrder,
+        type: nextOrder === 2 ? 'QCM multiple' : 'QCM',
+        statement: `Question ${nextOrder} du quiz en direct`,
+        durationSeconds: 20,
+        openedAt: new Date().toISOString(),
+        state: 'EN_COURS',
+      }
+    }
+    return structuredClone(session)
   }
 
   // ───────────────────────────── POST /cours (CU1.2) ─────────────────────────────

@@ -28,6 +28,8 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'NO_PARTICIPANTS' // 409 (QM-15) : démarrage sans aucun participant
+  | 'INVALID_PRESENTATION_STATE' // 409 (QM-15) : lancement depuis une page qui n'est pas un quiz
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -78,5 +80,7 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
     'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  NO_PARTICIPANTS: 'Au moins un participant doit rejoindre la séance avant de démarrer le quiz.',
+  INVALID_PRESENTATION_STATE: 'Cette action n’est pas possible à cette étape de la présentation.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }

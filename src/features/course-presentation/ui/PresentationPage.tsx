@@ -4,13 +4,15 @@ import { paths, type FlashState } from '@/shared/routing/paths'
 import { enterFullscreen, exitFullscreen, useFullscreen } from '@/shared/ui/fullscreen'
 import { useCoursePage } from '../application/useCoursePage'
 import { usePresentation } from '../application/usePresentation'
+import { useQuizSession } from '../application/useQuizSession'
 import type { PresentationRepository } from '../domain/PresentationRepository'
 import { isFirst, isLast, itemLabel } from '../domain/planQueries'
 import { CoursePageView } from './components/CoursePageView'
 import { LeaderboardSlide } from './components/LeaderboardSlide'
 import { PlanPanel } from './components/PlanPanel'
 import { PresentationToolbar } from './components/PresentationToolbar'
-import { QuizRunningPlaceholder, QuizSlide } from './components/QuizSlide'
+import { QuizSessionView } from './components/QuizSessionView'
+import { QuizSlide } from './components/QuizSlide'
 import { InterruptedOverlay, LoadingScreen, RefusedScreen, ResumeToast } from './components/StatusScreens'
 import { useIdle } from './hooks/useIdle'
 import { usePresenterKeyboard } from './hooks/usePresenterKeyboard'
@@ -26,6 +28,12 @@ export function PresentationPage({ repository }: { repository: PresentationRepos
   const presentation = usePresentation(repository, courseId)
   const { state, plan, index, phase, currentItem, end } = presentation
   const active = state.status === 'presenting' || state.status === 'interrupted'
+  const quizSession = useQuizSession(
+    repository,
+    courseId,
+    phase === 'quiz-running' && currentItem?.kind === 'quiz',
+    presentation.closeQuiz,
+  )
 
   const page = useCoursePage({
     repository,
@@ -102,7 +110,17 @@ export function PresentationPage({ repository }: { repository: PresentationRepos
               <QuizSlide quiz={currentItem} onLaunch={presentation.launchQuiz} disabled={state.status !== 'presenting'} />
             )}
             {phase === 'quiz-running' && currentItem.kind === 'quiz' && (
-              <QuizRunningPlaceholder quiz={currentItem} onClose={presentation.closeQuiz} />
+              <QuizSessionView
+                quiz={currentItem}
+                session={quizSession.session}
+                loading={quizSession.loading}
+                busy={quizSession.busy}
+                error={quizSession.error}
+                onStart={quizSession.start}
+                onNextQuestion={quizSession.nextQuestion}
+                onCancel={quizSession.cancel}
+                onFinish={quizSession.finish}
+              />
             )}
             {phase === 'leaderboard-page' && currentItem.kind === 'leaderboard' && (
               <LeaderboardSlide key={currentItem.key} leaderboard={currentItem} />
