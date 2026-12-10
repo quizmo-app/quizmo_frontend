@@ -28,6 +28,10 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'LIVE_SESSION_NOT_FOUND' // 404 (QM-19) : séance ou question introuvable
+  | 'LIVE_FORBIDDEN' // 403 (QM-19) : séance d'un autre enseignant
+  | 'LIVE_NO_PARTICIPANT' // 409 (QM-15) : aucun étudiant dans la salle d'attente
+  | 'LIVE_ACTION_REFUSED' // 409 (QM-19) : transition refusée (question déjà close ou en cours…)
   | 'PARTICIPANT_UNKNOWN' // 401 (CU3.4) : jeton participant absent ou inconnu
   | 'NOT_A_PARTICIPANT' // 403 (CU3.4) : l'étudiant n'a pas participé à cette séance
   | 'SESSION_NOT_FOUND' // 404 (CU3.4) : séance de quiz introuvable
@@ -96,6 +100,10 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   TARGET_COURSE_NOT_FOUND: 'Le cours choisi est introuvable : il a peut-être été supprimé. Choisissez un autre cours.',
   TARGET_COURSE_LOCKED:
     'Le cours choisi est en cours de présentation. Terminez la séance avant d’y copier un quiz, ou choisissez un autre cours.',
+  LIVE_SESSION_NOT_FOUND: 'Cette séance de quiz est introuvable. Clôturez le quiz, puis relancez-le depuis la présentation.',
+  LIVE_FORBIDDEN: 'Cette séance de quiz appartient à un autre enseignant.',
+  LIVE_NO_PARTICIPANT: 'Aucun étudiant n’a rejoint le quiz. Attendez qu’au moins un étudiant saisisse le code.',
+  LIVE_ACTION_REFUSED: 'Cette action n’est plus possible : l’état de la question a changé. Rechargez l’écran du quiz.',
   // Messages vus par l'étudiant (CU3.4), même voix : vouvoiement, dire quoi faire.
   PARTICIPANT_UNKNOWN:
     "Ce navigateur n'a pas rejoint la séance. Rejoignez-la avec le code affiché au tableau pour voir le classement.",

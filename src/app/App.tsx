@@ -5,6 +5,7 @@ import { PresentationPage } from '@/features/course-presentation/ui/Presentation
 import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
+import { PlayPage } from '@/features/live-quiz/ui/play/PlayPage'
 import { LeaderboardPage } from '@/features/leaderboard/ui/LeaderboardPage'
 import { EditQuizPage } from '@/features/quiz/ui/edit/EditQuizPage'
 import { QuizPreviewPage } from '@/features/quiz/ui/preview/QuizPreviewPage'
@@ -30,6 +31,9 @@ function createAppRouter({
   quizRepository,
   insertionRepository,
   sessionGateway,
+  liveSessionGateway,
+  studentLiveGateway,
+  liveParticipantTokens,
   leaderboardRepository,
   participantTokens,
   devTools,
@@ -67,9 +71,17 @@ function createAppRouter({
         />
       ),
     },
+    {
+      path: '/cours/:courseId/presenter',
+      element: <PresentationPage repository={presentationRepository} liveGateway={liveSessionGateway} />,
+    },
+    {
+      // Écran étudiant pendant la séance (QM-19), hors de l'espace enseignant.
+      path: '/seance/:sessionId/jouer',
+      element: <PlayPage gateway={studentLiveGateway} tokens={liveParticipantTokens} />,
+    },
     { path: '/cours/:courseId/quiz/:quizId/modifier', element: <EditQuizPage repository={quizRepository} /> },
     { path: '/cours/:courseId/quiz/:quizId/apercu', element: <QuizPreviewPage repository={quizRepository} /> },
-    { path: '/cours/:courseId/presenter', element: <PresentationPage repository={presentationRepository} /> },
     {
       // Écran étudiant CU3.4 (QM-40), hors du tableau de bord enseignant.
       path: '/seance/:sessionId/classement',
