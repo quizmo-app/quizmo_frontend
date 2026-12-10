@@ -6,8 +6,16 @@ import type {
 } from '@/features/courses/infrastructure/CourseDto'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
 import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
-import type { NewQuizDto, QuestionDto, QuizResponseDto } from '@/features/quiz/infrastructure/QuizDto'
-import { ApiError, NETWORK_STATUS } from '@/shared/infrastructure/http/ApiError'
+import type {
+  NewQuizDto,
+  QuestionDetailDto,
+  QuestionDto,
+  QuizDetailDto,
+  QuizDuplicateDto,
+  QuizResponseDto,
+  QuizUpdateDto,
+} from '@/features/quiz/infrastructure/QuizDto'
+import { ApiError, NETWORK_STATUS, type ApiErrorDetail } from '@/shared/infrastructure/http/ApiError'
 import {
   courseFixtures,
   DEMO_TEACHER,
@@ -31,7 +39,21 @@ const STORAGE_KEYS = {
   session: 'quizmo.mock.session',
   presentations: 'quizmo.mock.presentations',
   courses: 'quizmo.mock.courses',
+  quizzes: 'quizmo.mock.quizzes',
 }
+
+/** Contenu d'un quiz (CU1.7) ; l'insertion du cours (même id) garde son titre et son nombre de questions. */
+interface MockQuizContent {
+  id: string
+  courseId: string
+  titre: string
+  dureeDefautSecondes: number
+  questions: QuestionDetailDto[]
+}
+
+// Bornes de durée du back-end (app/quizzes/schemas.py), vérifiées à la modification (CU1.7).
+const MIN_DURATION_SECONDS = 5
+const MAX_DURATION_SECONDS = 300
 const MAX_FILE_SIZE = 50 * 1024 * 1024
 
 export interface ImportCourseInput {
@@ -49,6 +71,8 @@ export class MockServer {
   private readonly storage: KeyValueStorage | null
   private courses: MockCourse[]
   private presentations: MockPresentation[]
+  /** Contenu des quiz créés ou modifiés ; ceux des données de démonstration sont générés à la première lecture. */
+  private quizzes: Record<string, MockQuizContent>
   private sessionTeacherId: string | null
   /** Pages ayant déjà échoué une fois (scénario réseau instable). */
   private readonly failedOnce = new Set<string>()
@@ -58,6 +82,7 @@ export class MockServer {
     this.storage = options.storage === undefined ? (globalThis.localStorage ?? null) : options.storage
     this.courses = this.read(STORAGE_KEYS.courses) ?? structuredClone(courseFixtures)
     this.presentations = this.read(STORAGE_KEYS.presentations) ?? structuredClone(presentationFixtures)
+    this.quizzes = this.read(STORAGE_KEYS.quizzes) ?? {}
     const session = this.read<{ teacherId: string | null }>(STORAGE_KEYS.session)
     this.sessionTeacherId = session ? session.teacherId : DEMO_TEACHER.id
   }
@@ -86,9 +111,11 @@ export class MockServer {
   reset(): void {
     this.courses = structuredClone(courseFixtures)
     this.presentations = structuredClone(presentationFixtures)
+    this.quizzes = {}
     this.sessionTeacherId = DEMO_TEACHER.id
     this.failedOnce.clear()
     this.storage?.removeItem(STORAGE_KEYS.courses)
+    this.storage?.removeItem(STORAGE_KEYS.quizzes)
     this.storage?.removeItem(STORAGE_KEYS.presentations)
     this.storage?.removeItem(STORAGE_KEYS.session)
   }
@@ -252,7 +279,10 @@ export class MockServer {
       throw new ApiError(400, 'POSITION_INVALIDE')
     }
     if (input.questions.length === 0) throw new ApiError(400, 'QUIZ_SANS_QUESTION')
-    input.questions.forEach((question) => this.validateQuestionDto(question))
+    for (const question of input.questions) {
+      const code = questionDtoError(question)
+      if (code) throw new ApiError(400, code)
+    }
 
     const ordre = course.insertions.filter((insertion) => insertion.apresPage === input.apresPage).length + 1
     const quizId = `q-${slugify(input.titre)}-${Date.now().toString(36)}`
@@ -264,30 +294,17 @@ export class MockServer {
       titre: input.titre.trim(),
       nbQuestions: input.questions.length,
     })
+    this.quizzes[quizId] = {
+      id: quizId,
+      courseId: course.id,
+      titre: input.titre.trim(),
+      dureeDefautSecondes: input.dureeDefautSecondes,
+      questions: input.questions.map((question, index) => ({ ...question, idQuestion: `${quizId}-q${index + 1}` })),
+    }
     this.persistCourses()
+    this.persistQuizzes()
 
     return { id: quizId, idCours: course.id, titre: input.titre.trim(), apresPage: input.apresPage, questions: input.questions }
-  }
-
-  /** Le serveur refait toutes les vérifications (CA7) : jamais seulement celles du client. */
-  private validateQuestionDto(question: QuestionDto): void {
-    if (question.enonce.trim().length === 0) throw new ApiError(400, 'CHAMP_OBLIGATOIRE')
-    if (!Number.isInteger(question.dureeSecondes) || question.dureeSecondes <= 0) throw new ApiError(400, 'DUREE_INVALIDE')
-
-    if (question.type === 'QCM') {
-      const configuration = question.configuration as { options: { label: string; correct: boolean }[]; choixMultiple: boolean }
-      if (configuration.options.length < 2 || configuration.options.length > 8) throw new ApiError(400, 'QCM_NB_OPTIONS_INVALIDE')
-      if (configuration.options.some((option) => option.label.trim().length === 0)) throw new ApiError(400, 'CHAMP_OBLIGATOIRE')
-      const correctCount = configuration.options.filter((option) => option.correct).length
-      if (correctCount === 0) throw new ApiError(400, 'QCM_AUCUNE_BONNE_REPONSE')
-      if (!configuration.choixMultiple && correctCount > 1) throw new ApiError(400, 'QCM_CHOIX_MULTIPLE_REQUIS')
-      return
-    }
-
-    const configuration = question.configuration as { reponsesAcceptees: string[]; note: boolean }
-    if (configuration.note && configuration.reponsesAcceptees.every((answer) => answer.trim().length === 0)) {
-      throw new ApiError(400, 'LIBRE_REPONSE_REQUISE')
-    }
   }
 
   // ───────────────────────────── POST /cours/{id}/versions/{n}/insertions (CU1.4) ─────────────────────────────
@@ -315,6 +332,108 @@ export class MockServer {
     this.persistCourses()
 
     return { idInsertion: `ins-${Date.now().toString(36)}`, apresPage: input.apresPage, ordre }
+  }
+
+  // ───────────────────────────── CU1.7 : GET /quiz/{id} ─────────────────────────────
+
+  async getQuiz(quizId: string): Promise<QuizDetailDto> {
+    await this.simulateNetwork()
+    const { course, content } = this.ownedQuiz(quizId)
+    return this.toQuizDetailDto(course, content)
+  }
+
+  // ───────────────────────────── CU1.7 : PUT /quiz/{id} ─────────────────────────────
+
+  async updateQuiz(quizId: string, input: QuizUpdateDto): Promise<QuizDetailDto> {
+    await this.simulateNetwork()
+    const { course, content } = this.ownedQuiz(quizId)
+    if (this.isInSession(course.id)) throw new ApiError(409, 'COURS_VERROUILLE')
+
+    const details = quizUpdateDetails(input, new Set(content.questions.map((q) => q.idQuestion)))
+    if (details.length > 0) throw new ApiError(400, 'VALIDATION', 'Le quiz contient des erreurs', details)
+
+    const stamp = Date.now().toString(36)
+    const updated: MockQuizContent = {
+      ...content,
+      titre: input.titre.trim(),
+      dureeDefautSecondes: input.dureeDefautSecondes,
+      questions: input.questions.map((question, index) => ({
+        ...question,
+        idQuestion: question.idQuestion ?? `${quizId}-n${stamp}-${index + 1}`,
+      })),
+    }
+    this.quizzes[quizId] = updated
+    course.insertions = course.insertions.map((i) =>
+      i.id === quizId ? { ...i, titre: updated.titre, nbQuestions: updated.questions.length } : i,
+    )
+    course.dateMaj = new Date().toISOString()
+    this.persistCourses()
+    this.persistQuizzes()
+    return this.toQuizDetailDto(course, updated)
+  }
+
+  // ───────────────────────────── CU1.7 : DELETE /quiz/{id} ─────────────────────────────
+
+  async deleteQuiz(quizId: string): Promise<void> {
+    await this.simulateNetwork()
+    const { course } = this.ownedQuiz(quizId)
+    if (this.isInSession(course.id)) throw new ApiError(409, 'COURS_VERROUILLE')
+    // Cascade : questions (contenu) et insertion du quiz dans le cours.
+    course.insertions = course.insertions.filter((i) => i.id !== quizId)
+    delete this.quizzes[quizId]
+    course.dateMaj = new Date().toISOString()
+    this.persistCourses()
+    this.persistQuizzes()
+  }
+
+  // ───────────────────────────── QM-30 : POST /quiz/{id}/dupliquer ─────────────────────────────
+
+  async duplicateQuiz(quizId: string, input: QuizDuplicateDto): Promise<QuizDetailDto> {
+    await this.simulateNetwork()
+    const { course: source, content } = this.ownedQuiz(quizId)
+    const target = input.idCoursCible === undefined ? source : this.courses.find((c) => c.id === input.idCoursCible)
+    if (!target) throw new ApiError(404, 'COURS_INTROUVABLE')
+    if (target.ownerId !== this.requireSession()) throw new ApiError(403, 'ACCES_REFUSE')
+    if (this.isInSession(target.id)) throw new ApiError(409, 'COURS_VERROUILLE')
+
+    const pageCount = currentVersion(target)?.pages.length ?? 0
+    const page = input.positionApresPage
+    if (page !== undefined && (!Number.isInteger(page) || page < 1 || page > pageCount)) {
+      throw new ApiError(400, 'VALIDATION', 'La requête contient des erreurs', [
+        { champ: 'positionApresPage', code: 'POSITION_INVALIDE' },
+      ])
+    }
+
+    // Nouveaux identifiants ; ni séance ni résultat (le mock n'en garde pas par quiz).
+    const copyId = `${quizId}-copie-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const copy: MockQuizContent = {
+      id: copyId,
+      courseId: target.id,
+      titre: `${content.titre} (Copie)`,
+      dureeDefautSecondes: content.dureeDefautSecondes,
+      questions: content.questions.map((question, index) => ({ ...structuredClone(question), idQuestion: `${copyId}-q${index + 1}` })),
+    }
+    const entry = { id: copyId, type: 'QUIZ' as const, titre: copy.titre, nbQuestions: copy.questions.length }
+    const original = source.insertions.find((i) => i.id === quizId)!
+    if (page === undefined && target === source) {
+      // A1 : juste après le quiz d'origine, avant ce qui le suivait sur la même page.
+      target.insertions = [
+        ...target.insertions.map((i) =>
+          i.apresPage === original.apresPage && i.ordre > original.ordre ? { ...i, ordre: i.ordre + 1 } : i,
+        ),
+        { ...entry, apresPage: original.apresPage, ordre: original.ordre + 1 },
+      ]
+    } else {
+      // A2 : après la page choisie, sinon en fin de support.
+      const apresPage = page ?? pageCount
+      const ordre = target.insertions.filter((i) => i.apresPage === apresPage).length + 1
+      target.insertions.push({ ...entry, apresPage, ordre })
+    }
+    this.quizzes[copyId] = copy
+    target.dateMaj = new Date().toISOString()
+    this.persistCourses()
+    this.persistQuizzes()
+    return this.toQuizDetailDto(target, copy)
   }
 
   // ───────────────────────────── QM-17 : GET /api/v1/courses/{id}/structure ─────────────────────────────
@@ -386,6 +505,32 @@ export class MockServer {
     return course
   }
 
+  /** Quiz existant (404), d'un cours de l'enseignant connecté (403), avec son contenu. */
+  private ownedQuiz(quizId: string): { course: MockCourse; content: MockQuizContent } {
+    const teacherId = this.requireSession()
+    const course = this.courses.find((c) => c.insertions.some((i) => i.id === quizId && i.type === 'QUIZ'))
+    if (!course) throw new ApiError(404, 'QUIZ_INTROUVABLE')
+    if (course.ownerId !== teacherId) throw new ApiError(403, 'ACCES_REFUSE')
+    const insertion = course.insertions.find((i) => i.id === quizId)!
+    const content = this.quizzes[quizId] ?? demoQuizContent(course.id, insertion.id, insertion.titre, insertion.nbQuestions ?? 1)
+    return { course, content }
+  }
+
+  private toQuizDetailDto(course: MockCourse, content: MockQuizContent): QuizDetailDto {
+    return {
+      id: content.id,
+      idCours: course.id,
+      titre: content.titre,
+      dureeDefautSecondes: content.dureeDefautSecondes,
+      apresPage: course.insertions.find((i) => i.id === content.id)?.apresPage ?? null,
+      questions: structuredClone(content.questions),
+    }
+  }
+
+  private persistQuizzes(): void {
+    this.write(STORAGE_KEYS.quizzes, this.quizzes)
+  }
+
   private isInSession(courseId: string): boolean {
     return this.presentations.some((p) => p.courseId === courseId)
   }
@@ -454,6 +599,73 @@ export class MockServer {
     } catch {
       // Stockage indisponible (mode privé, quota) : le mock reste fonctionnel en mémoire.
     }
+  }
+}
+
+/** Le serveur refait toutes les vérifications (CA7) : jamais seulement celles du client. Renvoie le code d'erreur. */
+function questionDtoError(question: QuestionDto): string | null {
+  if (question.enonce.trim().length === 0) return 'CHAMP_OBLIGATOIRE'
+  if (!Number.isInteger(question.dureeSecondes) || question.dureeSecondes <= 0) return 'DUREE_INVALIDE'
+
+  if (question.type === 'QCM') {
+    const configuration = question.configuration as { options: { label: string; correct: boolean }[]; choixMultiple: boolean }
+    if (configuration.options.length < 2 || configuration.options.length > 8) return 'QCM_NB_OPTIONS_INVALIDE'
+    if (configuration.options.some((option) => option.label.trim().length === 0)) return 'CHAMP_OBLIGATOIRE'
+    const correctCount = configuration.options.filter((option) => option.correct).length
+    if (correctCount === 0) return 'QCM_AUCUNE_BONNE_REPONSE'
+    if (!configuration.choixMultiple && correctCount > 1) return 'QCM_CHOIX_MULTIPLE_REQUIS'
+    return null
+  }
+
+  const configuration = question.configuration as { reponsesAcceptees: string[]; note: boolean }
+  if (configuration.note && configuration.reponsesAcceptees.every((answer) => answer.trim().length === 0)) {
+    return 'LIBRE_REPONSE_REQUISE'
+  }
+  return null
+}
+
+/** CU1.7 : toutes les erreurs du quiz modifié, une par champ, comme la 400 `VALIDATION` du back-end. */
+export function quizUpdateDetails(input: QuizUpdateDto, existingIds: Set<string>): ApiErrorDetail[] {
+  const details: ApiErrorDetail[] = []
+  if (input.titre.trim().length === 0) details.push({ champ: 'titre', code: 'CHAMP_OBLIGATOIRE' })
+  const duration = input.dureeDefautSecondes
+  if (!Number.isInteger(duration) || duration < MIN_DURATION_SECONDS || duration > MAX_DURATION_SECONDS) {
+    details.push({ champ: 'dureeDefaut', code: 'DUREE_INVALIDE' })
+  }
+  if (input.questions.length === 0) details.push({ champ: 'questions', code: 'QUIZ_SANS_QUESTION' })
+  const seen = new Set<string>()
+  input.questions.forEach((question, index) => {
+    const code = questionDtoError(question)
+    if (code) details.push({ champ: `questions[${index}]`, code })
+    if (question.idQuestion === undefined) return
+    if (!existingIds.has(question.idQuestion) || seen.has(question.idQuestion)) {
+      details.push({ champ: `questions[${index}].idQuestion`, code: 'CHAMP_INVALIDE' })
+    }
+    seen.add(question.idQuestion)
+  })
+  return details
+}
+
+/** Contenu fictif d'un quiz des données de démonstration (seuls son titre et son nombre de questions sont connus). */
+function demoQuizContent(courseId: string, quizId: string, titre: string, count: number): MockQuizContent {
+  return {
+    id: quizId,
+    courseId,
+    titre,
+    dureeDefautSecondes: 30,
+    questions: Array.from({ length: count }, (_, index) => ({
+      idQuestion: `${quizId}-q${index + 1}`,
+      type: 'QCM' as const,
+      enonce: `Question ${index + 1} de « ${titre} »`,
+      dureeSecondes: 30,
+      configuration: {
+        options: [
+          { id: 'a', label: 'Bonne réponse', correct: true },
+          { id: 'b', label: 'Mauvaise réponse', correct: false },
+        ],
+        choixMultiple: false,
+      },
+    })),
   }
 }
 

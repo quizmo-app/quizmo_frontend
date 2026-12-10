@@ -32,6 +32,13 @@ export type AppErrorCode =
   | 'LIVE_FORBIDDEN' // 403 (QM-19) : séance d'un autre enseignant
   | 'LIVE_NO_PARTICIPANT' // 409 (QM-15) : aucun étudiant dans la salle d'attente
   | 'LIVE_ACTION_REFUSED' // 409 (QM-19) : transition refusée (question déjà close ou en cours…)
+  | 'QUIZ_NOT_FOUND' // 404 (CU1.7) : quiz introuvable ou déjà supprimé
+  | 'QUIZ_NOT_OWNED' // 403 (CU1.7) : quiz d'un cours d'un autre enseignant
+  | 'QUIZ_LOCKED' // 409 (CU1.7) : cours en séance, quiz non modifiable
+  | 'QUIZ_HAS_ERRORS' // 400 (CU1.7) : quiz refusé, erreurs par champ
+  | 'DUPLICATE_FORBIDDEN' // 403 (QM-30) : quiz source ou cours cible d'un autre enseignant
+  | 'TARGET_COURSE_NOT_FOUND' // 404 (QM-30) : cours cible introuvable
+  | 'TARGET_COURSE_LOCKED' // 409 (QM-30) : cours cible en séance
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -81,7 +88,15 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   NETWORK: 'La connexion au serveur est interrompue. Vérifiez votre réseau, puis reprenez la présentation.',
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
-    'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+    'Position invalide : un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  QUIZ_NOT_FOUND: 'Ce quiz est introuvable : il a peut-être été supprimé. Revenez au cours pour voir ses quiz.',
+  QUIZ_NOT_OWNED: 'Ce quiz appartient à un autre enseignant. Choisissez un quiz de l’un de vos cours.',
+  QUIZ_LOCKED: 'Ce cours est en cours de présentation. Terminez la séance avant de modifier ou supprimer ce quiz.',
+  QUIZ_HAS_ERRORS: 'Le quiz contient des erreurs. Corrigez les champs signalés, puis enregistrez.',
+  DUPLICATE_FORBIDDEN: 'Vous ne pouvez dupliquer que vos propres quiz, et seulement vers l’un de vos cours.',
+  TARGET_COURSE_NOT_FOUND: 'Le cours choisi est introuvable : il a peut-être été supprimé. Choisissez un autre cours.',
+  TARGET_COURSE_LOCKED:
+    'Le cours choisi est en cours de présentation. Terminez la séance avant d’y copier un quiz, ou choisissez un autre cours.',
   LIVE_SESSION_NOT_FOUND: 'Cette séance de quiz est introuvable. Clôturez le quiz, puis relancez-le depuis la présentation.',
   LIVE_FORBIDDEN: 'Cette séance de quiz appartient à un autre enseignant.',
   LIVE_NO_PARTICIPANT: 'Aucun étudiant n’a rejoint le quiz. Attendez qu’au moins un étudiant saisisse le code.',
