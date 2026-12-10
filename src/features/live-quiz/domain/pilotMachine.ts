@@ -5,6 +5,8 @@ import type { ChoiceTally, LiveEvent, LiveQuestion, LiveSession, RankingLine } f
 /** Résultats d'une question close, affichés à l'enseignant (RP-06). */
 export interface QuestionResults {
   questionId: string
+  /** Sondage (QM-24 RB-14) : répartition seule, sans bonne réponse ni classement. */
+  poll: boolean
   correctChoiceIds: string[]
   distribution: ChoiceTally[]
   answers: number
@@ -141,6 +143,7 @@ function onLiveEvent(state: PilotState, event: LiveEvent, now: number): PilotSta
     case 'question-ended': {
       const results: QuestionResults = {
         questionId: event.questionId,
+        poll: event.poll,
         correctChoiceIds: event.correctChoiceIds,
         distribution: event.distribution,
         answers: event.answers,

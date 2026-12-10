@@ -51,7 +51,16 @@ describe('messages WebSocket → évènements', () => {
       type: 'question-ended', distribution: [{ id: 'a', correct: true, count: 2 }], answers: 2, participants: 3,
     })
     expect(toLiveEvent({ type: 'question:fin', donnees: { idQuestion: 11, bonneReponse: ['a'], aRepondu: true, estCorrecte: false, pointsGagnes: 0, scoreTotal: 940 } })).toMatchObject({
-      type: 'my-result', answered: true, correct: false, points: 0, totalScore: 940,
+      type: 'my-result', poll: false, answered: true, correct: false, points: 0, totalScore: 940,
+    })
+  })
+
+  it('question:fin d’un sondage : le champ sondage est transmis, sans bonne réponse (QM-24 RB-14)', () => {
+    expect(toLiveEvent({ type: 'question:fin', donnees: { idQuestion: 11, sondage: true, bonneReponse: [], repartition: [{ id: 'a', libelle: '4', correcte: false, nbReponses: 2 }], nbReponses: 2, nbParticipants: 3 } })).toMatchObject({
+      type: 'question-ended', poll: true, correctChoiceIds: [],
+    })
+    expect(toLiveEvent({ type: 'question:fin', donnees: { idQuestion: 11, sondage: true, bonneReponse: [], aRepondu: true, estCorrecte: false, pointsGagnes: 0, scoreTotal: 0 } })).toMatchObject({
+      type: 'my-result', poll: true, answered: true, points: 0,
     })
   })
 

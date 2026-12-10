@@ -3,6 +3,8 @@ import type { ConnectionStatus, LiveEvent, LiveQuestion, RankingLine } from './L
 
 export interface MyResult {
   questionId: string
+  /** Sondage (RB-14) : afficher « Réponse enregistrée », sans points ni bonne réponse. */
+  poll: boolean
   correctChoiceIds: string[]
   answered: boolean
   correct: boolean
@@ -28,6 +30,8 @@ export interface PlayState {
   result: MyResult | null
   totalScore: number
   ranking: RankingLine[]
+  /** Le quiz est un sondage : connu dès le premier résultat, garde l'écran de fin sans podium. */
+  poll: boolean
 }
 
 export type PlayEvent =
@@ -48,6 +52,7 @@ export const initialPlayState: PlayState = {
   result: null,
   totalScore: 0,
   ranking: [],
+  poll: false,
 }
 
 /** Vrai si l'étudiant peut encore choisir et envoyer une réponse à la question affichée. */
@@ -111,8 +116,10 @@ function onLiveEvent(state: PlayState, event: LiveEvent, now: number): PlayState
       return {
         ...state,
         phase: 'result',
+        poll: event.poll,
         result: {
           questionId: event.questionId,
+          poll: event.poll,
           correctChoiceIds: event.correctChoiceIds,
           answered: event.answered,
           correct: event.correct,
