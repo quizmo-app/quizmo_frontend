@@ -2,8 +2,9 @@ import type { MockServer } from '@/mocks/server/MockServer'
 import { withAppErrors } from '@/shared/infrastructure/http/ApiError'
 import type { NewQuiz, Quiz, QuizDetail, QuizUpdate } from '../../domain/Quiz'
 import type { QuizRepository } from '../../domain/QuizRepository'
-import { toNewQuizDto, toQuiz, toQuizDetail, toQuizUpdateDto } from '../QuizDto'
-import { withQuizErrors } from '../quizErrors'
+import type { DuplicationRequest } from '../../domain/quizDuplication'
+import { toNewQuizDto, toQuiz, toQuizDetail, toQuizDuplicateDto, toQuizUpdateDto } from '../QuizDto'
+import { toDuplicationError, withQuizErrors } from '../quizErrors'
 
 /** Implémentation mock : interroge le faux back-end en mémoire, puis mappe DTO → domaine. */
 export class MockQuizRepository implements QuizRepository {
@@ -27,5 +28,13 @@ export class MockQuizRepository implements QuizRepository {
 
   deleteQuiz(quizId: string): Promise<void> {
     return withQuizErrors(() => this.server.deleteQuiz(quizId))
+  }
+
+  async duplicateQuiz(quizId: string, request: DuplicationRequest): Promise<QuizDetail> {
+    try {
+      return toQuizDetail(await this.server.duplicateQuiz(quizId, toQuizDuplicateDto(request)))
+    } catch (error) {
+      throw toDuplicationError(error)
+    }
   }
 }

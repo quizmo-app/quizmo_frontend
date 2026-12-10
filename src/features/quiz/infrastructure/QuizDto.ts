@@ -1,4 +1,5 @@
 import type { EditableQuestion, McqOption, NewQuiz, Question, Quiz, QuizDetail, QuizUpdate } from '../domain/Quiz'
+import type { DuplicationRequest } from '../domain/quizDuplication'
 
 interface McqConfigurationDto {
   options: McqOption[]
@@ -121,6 +122,18 @@ export interface QuizUpdateDto {
   titre: string
   dureeDefautSecondes: number
   questions: (QuestionDto & { idQuestion?: string })[]
+}
+
+/** QM-30 (mock) : même corps que le back-end, identifiants en chaîne. */
+export interface QuizDuplicateDto {
+  idCoursCible?: string
+  positionApresPage?: number
+}
+
+export function toQuizDuplicateDto(request: DuplicationRequest): QuizDuplicateDto {
+  return request.afterPage === null
+    ? { idCoursCible: request.targetCourseId }
+    : { idCoursCible: request.targetCourseId, positionApresPage: request.afterPage }
 }
 
 export function toQuizDetail(dto: QuizDetailDto): QuizDetail {

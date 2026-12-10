@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/infrastructure/http/ApiError'
 import { QuizValidationError } from '../domain/quizEditing'
-import { toQuizError, toQuizField } from './quizErrors'
+import { toDuplicationError, toQuizError, toQuizField } from './quizErrors'
 
 describe('toQuizError (CU1.7)', () => {
   it('403, 404 et 409 parlent du quiz, pas du cours (R17-05, R17-06, R17-08)', () => {
@@ -38,5 +38,25 @@ describe('toQuizField', () => {
     expect(toQuizField('questions')).toEqual({ target: 'questions' })
     expect(toQuizField('questions[12].enonce')).toEqual({ target: 'question', index: 12 })
     expect(toQuizField('body')).toEqual({ target: 'quiz' })
+  })
+})
+
+describe('toDuplicationError (QM-30)', () => {
+  it('403 sur le quiz source ou le cours cible (RDUP-09, RDUP-10)', () => {
+    expect(toDuplicationError(new ApiError(403, 'ACCES_REFUSE')).code).toBe('DUPLICATE_FORBIDDEN')
+  })
+
+  it('404 : quiz source ou cours cible, distingués par le code (RDUP-11)', () => {
+    expect(toDuplicationError(new ApiError(404, 'QUIZ_INTROUVABLE')).code).toBe('QUIZ_NOT_FOUND')
+    expect(toDuplicationError(new ApiError(404, 'COURS_INTROUVABLE')).code).toBe('TARGET_COURSE_NOT_FOUND')
+  })
+
+  it('409 cours cible en séance, 400 page cible, 401 et 503', () => {
+    expect(toDuplicationError(new ApiError(409, 'COURS_VERROUILLE')).code).toBe('TARGET_COURSE_LOCKED')
+    expect(
+      toDuplicationError(new ApiError(400, 'POSITION_INVALIDE', '', [{ champ: 'positionApresPage', code: 'POSITION_INVALIDE' }])).code,
+    ).toBe('POSITION_INVALID')
+    expect(toDuplicationError(new ApiError(401, 'NON_AUTHENTIFIE')).code).toBe('UNAUTHENTICATED')
+    expect(toDuplicationError(new ApiError(503, 'BDD_INDISPONIBLE')).code).toBe('SERVER_UNAVAILABLE')
   })
 })
