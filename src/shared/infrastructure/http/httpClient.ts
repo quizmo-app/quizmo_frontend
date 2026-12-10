@@ -29,10 +29,12 @@ interface RequestOptions {
   json?: unknown
   /** Corps brut (ex. `FormData` : le navigateur pose lui-même le `Content-Type` multipart). */
   body?: BodyInit
+  /** En-têtes supplémentaires (ex. `Authorization: Bearer <jeton participant>`, CU3.4). */
+  headers?: Record<string, string>
 }
 
-async function send(path: string, { method = 'GET', json, body }: RequestOptions = {}): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+async function send(path: string, { method = 'GET', json, body, headers: extra }: RequestOptions = {}): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...extra }
   if (json !== undefined) headers['Content-Type'] = 'application/json'
 
   let response: Response
@@ -65,7 +67,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     // Corps absent ou non JSON (ex. proxy Vite sans back-end) : repli sur le statut seul.
   }
   const code = dto?.erreur === 'VALIDATION' && dto.details?.length ? dto.details[0].code : dto?.erreur
-  return new ApiError(response.status, code, dto?.message)
+  return new ApiError(response.status, code, dto?.message, dto?.details ?? [])
 }
 
 export async function requestJson<T>(path: string, options?: RequestOptions): Promise<T> {

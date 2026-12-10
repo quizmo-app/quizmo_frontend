@@ -20,9 +20,14 @@ export interface Insertion {
   id: string
   kind: InsertionKind
   title: string
+  /** Identifiant du quiz placé ici (quiz uniquement) : pour le modifier ou le supprimer (CU1.7). */
+  quizId?: string
   /** Nombre de questions (quiz uniquement). */
   questionCount?: number
-  /** Page après laquelle l'insertion est affichée, entre 0 (avant la première page) et `pageCount`. */
+  /**
+   * Page après laquelle l'insertion est affichée, de 1 à `pageCount` (CU1.7 : « Position valide ? (1..nbPages) »).
+   * Une insertion héritée « avant la première page » (0) reste affichée, mais doit être déplacée pour enregistrer.
+   */
   afterPage: number
   /** Ordre entre plusieurs insertions placées après la même page (1, 2, …). */
   order: number
@@ -72,11 +77,14 @@ export function normalizeOrders(insertions: Insertion[]): Insertion[] {
   })
 }
 
+/** Première position valide : après la page 1 (le back-end refuse 0, PUT …/structure → 422 POSITION_INVALIDE). */
+export const FIRST_POSITION = 1
+
 export function clampPage(page: number, pageCount: number): number {
-  return Math.min(Math.max(Math.round(page), 0), Math.max(pageCount, 0))
+  return Math.min(Math.max(Math.round(page), FIRST_POSITION), Math.max(pageCount, FIRST_POSITION))
 }
 
-/** Déplace une insertion après la page `afterPage` (bornée à 0..N), en dernière position de cette page. */
+/** Déplace une insertion après la page `afterPage` (bornée à 1..N), en dernière position de cette page. */
 export function moveInsertion(insertions: Insertion[], id: string, afterPage: number, pageCount: number): Insertion[] {
   const target = clampPage(afterPage, pageCount)
   const current = insertions.find((i) => i.id === id)
@@ -107,7 +115,7 @@ export function shiftInsertion(insertions: Insertion[], id: string, direction: -
   }
 
   const targetPage = current.afterPage + direction
-  if (targetPage < 0 || targetPage > pageCount) return insertions
+  if (targetPage < FIRST_POSITION || targetPage > pageCount) return insertions
   // En reculant, l'insertion arrive en fin de la page précédente ; en avançant, en tête de la suivante.
   const order = direction === -1 ? Number.MAX_SAFE_INTEGER : 0
   return normalizeOrders(insertions.map((i) => (i.id === id ? { ...i, afterPage: targetPage, order } : i)))
@@ -131,9 +139,16 @@ export function hasPlacementChanges(saved: Insertion[], current: Insertion[]): b
 }
 
 /**
- * Contrôle avant enregistrement (EF-06) : chaque insertion reste entre 0 (avant la première page)
- * et la page N — la même règle que la création (CU1.3/CU1.4) et la présentation (CU2.1).
+ * Contrôle avant enregistrement (EF-06, CU1.7 R17-10) : chaque insertion reste après une page du cours,
+ * de la page 1 à la page N, la règle du back-end (PUT /api/cours/{id}/structure).
  */
 export function findMisplacedInsertions(insertions: Insertion[], pageCount: number): Insertion[] {
-  return insertions.filter((i) => !Number.isInteger(i.afterPage) || i.afterPage < 0 || i.afterPage > pageCount)
+  return insertions.filter(
+    (i) => !Number.isInteger(i.afterPage) || i.afterPage < FIRST_POSITION || i.afterPage > pageCount,
+  )
+}
+
+/** CU1.7 : retire le quiz supprimé de la structure, sans toucher aux autres positions. */
+export function withoutQuiz(insertions: Insertion[], quizId: string): Insertion[] {
+  return insertions.filter((i) => i.quizId !== quizId)
 }

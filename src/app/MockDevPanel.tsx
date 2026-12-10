@@ -46,6 +46,18 @@ export function MockDevPanel({ devTools, onDataChanged }: { devTools: DevTools; 
         </Button>
         <Button
           size="sm"
+          variant="secondary"
+          title="Écran étudiant CU3.4, séance simulée, vu par Camille"
+          onClick={() => {
+            const [first] = devTools.leaderboard.scenarios
+            devTools.leaderboard.apply(first)
+            navigate(paths.sessionLeaderboard(first.sessionId))
+          }}
+        >
+          Classement étudiant (QM-40)
+        </Button>
+        <Button
+          size="sm"
           variant="ghost"
           onClick={() => {
             devTools.resetMockData()
