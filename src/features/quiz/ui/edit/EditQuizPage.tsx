@@ -2,6 +2,7 @@ import { useEffect, useRef, type FormEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { defaultMessages } from '@/shared/domain/AppError'
 import { paths, type FlashState } from '@/shared/routing/paths'
+import { useFlash } from '@/shared/routing/useFlash'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { Dialog } from '@/shared/ui/Dialog'
@@ -23,6 +24,8 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
   const { courseId = '', quizId = '' } = useParams()
   const editor = useEditQuiz(repository, quizId)
   const navigate = useNavigate()
+  // Message transmis par la navigation (ex. « Copie créée », QM-30).
+  const flash = useFlash()
   const backToCourse = paths.courseEditor(courseId)
   const here = paths.editQuiz(courseId, quizId)
 
@@ -121,6 +124,12 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
           Pour changer la place du quiz dans le cours, déplacez-le depuis l’éditeur du cours.
         </p>
       </div>
+
+      {flash && (
+        <div className="mt-(--space-4)">
+          <Notice tone="success">{flash.message}</Notice>
+        </div>
+      )}
 
       <form
         onSubmit={onSubmit}

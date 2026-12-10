@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toQuizDetail, toQuizUpdateHttpDto, type QuizDetailHttpDto } from './QuizHttpDto'
+import { toQuizDetail, toQuizDuplicateHttpDto, toQuizUpdateHttpDto, type QuizDetailHttpDto } from './QuizHttpDto'
 
 const dto: QuizDetailHttpDto = {
   idQuiz: 7,
@@ -49,5 +49,12 @@ describe('PUT /api/quiz/{id}', () => {
     expect(body.questions[1]).toMatchObject({ idQuestion: 21, type: 'QCM' })
     expect(body.questions[2]).not.toHaveProperty('idQuestion')
     expect(body.questions[2]).toMatchObject({ type: 'LIBRE', enonce: 'Capitale ?' })
+  })
+})
+
+describe('POST /api/quiz/{id}/dupliquer (QM-30)', () => {
+  it('envoie des entiers, et la page seulement si elle est choisie', () => {
+    expect(toQuizDuplicateHttpDto({ targetCourseId: '4', afterPage: null })).toEqual({ idCoursCible: 4 })
+    expect(toQuizDuplicateHttpDto({ targetCourseId: '4', afterPage: 2 })).toEqual({ idCoursCible: 4, positionApresPage: 2 })
   })
 })

@@ -10,6 +10,7 @@
  *    (CU1.7, PUT /api/quiz/{id}) elle est relue en `PreservedQuestion` et renvoyée telle quelle
  */
 import type { EditableQuestion, NewQuiz, Question, Quiz, QuizDetail, QuizUpdate } from '../../domain/Quiz'
+import type { DuplicationRequest } from '../../domain/quizDuplication'
 
 interface QcmConfigurationHttpDto {
   options: { id: string; libelle: string; correcte: boolean }[]
@@ -146,6 +147,19 @@ export function toQuizDetail(dto: QuizDetailHttpDto): QuizDetail {
     afterPage: dto.insertion?.apresPage ?? null,
     questions: [...dto.questions].sort((a, b) => a.ordre - b.ordre).map(toEditableQuestion),
   }
+}
+
+/** Corps de POST /api/quiz/{id}/dupliquer (QM-30) : champs absents = choix par défaut du serveur. */
+export interface QuizDuplicateHttpDto {
+  idCoursCible?: number
+  positionApresPage?: number
+}
+
+export function toQuizDuplicateHttpDto(request: DuplicationRequest): QuizDuplicateHttpDto {
+  // Le serveur refuse tout champ inconnu ou mal typé : on n'envoie que des entiers.
+  const body: QuizDuplicateHttpDto = { idCoursCible: Number(request.targetCourseId) }
+  if (request.afterPage !== null) body.positionApresPage = request.afterPage
+  return body
 }
 
 export function toQuizUpdateHttpDto(update: QuizUpdate): QuizUpdateHttpDto {

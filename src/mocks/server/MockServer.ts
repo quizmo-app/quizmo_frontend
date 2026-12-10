@@ -11,6 +11,7 @@ import type {
   QuestionDetailDto,
   QuestionDto,
   QuizDetailDto,
+  QuizDuplicateDto,
   QuizResponseDto,
   QuizUpdateDto,
 } from '@/features/quiz/infrastructure/QuizDto'
@@ -383,6 +384,56 @@ export class MockServer {
     course.dateMaj = new Date().toISOString()
     this.persistCourses()
     this.persistQuizzes()
+  }
+
+  // ───────────────────────────── QM-30 : POST /quiz/{id}/dupliquer ─────────────────────────────
+
+  async duplicateQuiz(quizId: string, input: QuizDuplicateDto): Promise<QuizDetailDto> {
+    await this.simulateNetwork()
+    const { course: source, content } = this.ownedQuiz(quizId)
+    const target = input.idCoursCible === undefined ? source : this.courses.find((c) => c.id === input.idCoursCible)
+    if (!target) throw new ApiError(404, 'COURS_INTROUVABLE')
+    if (target.ownerId !== this.requireSession()) throw new ApiError(403, 'ACCES_REFUSE')
+    if (this.isInSession(target.id)) throw new ApiError(409, 'COURS_VERROUILLE')
+
+    const pageCount = currentVersion(target)?.pages.length ?? 0
+    const page = input.positionApresPage
+    if (page !== undefined && (!Number.isInteger(page) || page < 1 || page > pageCount)) {
+      throw new ApiError(400, 'VALIDATION', 'La requête contient des erreurs', [
+        { champ: 'positionApresPage', code: 'POSITION_INVALIDE' },
+      ])
+    }
+
+    // Nouveaux identifiants ; ni séance ni résultat (le mock n'en garde pas par quiz).
+    const copyId = `${quizId}-copie-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    const copy: MockQuizContent = {
+      id: copyId,
+      courseId: target.id,
+      titre: `${content.titre} (Copie)`,
+      dureeDefautSecondes: content.dureeDefautSecondes,
+      questions: content.questions.map((question, index) => ({ ...structuredClone(question), idQuestion: `${copyId}-q${index + 1}` })),
+    }
+    const entry = { id: copyId, type: 'QUIZ' as const, titre: copy.titre, nbQuestions: copy.questions.length }
+    const original = source.insertions.find((i) => i.id === quizId)!
+    if (page === undefined && target === source) {
+      // A1 : juste après le quiz d'origine, avant ce qui le suivait sur la même page.
+      target.insertions = [
+        ...target.insertions.map((i) =>
+          i.apresPage === original.apresPage && i.ordre > original.ordre ? { ...i, ordre: i.ordre + 1 } : i,
+        ),
+        { ...entry, apresPage: original.apresPage, ordre: original.ordre + 1 },
+      ]
+    } else {
+      // A2 : après la page choisie, sinon en fin de support.
+      const apresPage = page ?? pageCount
+      const ordre = target.insertions.filter((i) => i.apresPage === apresPage).length + 1
+      target.insertions.push({ ...entry, apresPage, ordre })
+    }
+    this.quizzes[copyId] = copy
+    target.dateMaj = new Date().toISOString()
+    this.persistCourses()
+    this.persistQuizzes()
+    return this.toQuizDetailDto(target, copy)
   }
 
   // ───────────────────────────── QM-17 : GET /api/v1/courses/{id}/structure ─────────────────────────────

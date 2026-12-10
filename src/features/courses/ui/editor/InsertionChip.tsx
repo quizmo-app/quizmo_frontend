@@ -6,7 +6,7 @@ import { FIRST_POSITION, type Insertion } from '../../domain/CourseStructure'
 /**
  * Emplacement d'un quiz ou d'un classement « après la page n ».
  * Déplacement au clavier ou à la souris : flèches (cran par cran) ou choix direct de la page (1..N).
- * Un quiz se modifie ou se supprime aussi d'ici (CU1.7).
+ * Un quiz se modifie, se duplique (QM-30) ou se supprime aussi d'ici (CU1.7).
  */
 export function InsertionChip({
   insertion,
@@ -17,6 +17,7 @@ export function InsertionChip({
   onShift,
   onMove,
   onEdit,
+  onDuplicate,
   onDelete,
 }: {
   insertion: Insertion
@@ -28,6 +29,8 @@ export function InsertionChip({
   onMove: (afterPage: number) => void
   /** CU1.7 : ouvrir le quiz pour le modifier (quiz uniquement). */
   onEdit?: () => void
+  /** QM-30 : ouvrir la fenêtre de duplication (cours cible et position). */
+  onDuplicate?: () => void
   /** CU1.7 : demander la suppression du quiz (confirmation ensuite). */
   onDelete?: () => void
 }) {
@@ -85,11 +88,16 @@ export function InsertionChip({
         </div>
       )}
 
-      {!readOnly && isQuiz && (onEdit || onDelete) && (
+      {!readOnly && isQuiz && (onEdit || onDuplicate || onDelete) && (
         <div className="mt-(--space-3) flex flex-wrap gap-(--space-2)">
           {onEdit && (
             <Button size="sm" variant="secondary" onClick={onEdit} aria-label={`Modifier le quiz « ${insertion.title} »`}>
               Modifier
+            </Button>
+          )}
+          {onDuplicate && (
+            <Button size="sm" variant="secondary" onClick={onDuplicate} aria-label={`Dupliquer le quiz « ${insertion.title} »`}>
+              Dupliquer
             </Button>
           )}
           {onDelete && (
