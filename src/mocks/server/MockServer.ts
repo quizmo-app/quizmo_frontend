@@ -6,6 +6,7 @@ import type {
 } from '@/features/courses/infrastructure/CourseDto'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
 import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
+import type { BaremeUpdate, QuizBareme } from '@/features/quiz/domain/Bareme'
 import type { NewQuizDto, QuestionDto, QuizResponseDto } from '@/features/quiz/infrastructure/QuizDto'
 import { ApiError, NETWORK_STATUS } from '@/shared/infrastructure/http/ApiError'
 import {
@@ -52,6 +53,8 @@ export class MockServer {
   private sessionTeacherId: string | null
   /** Pages ayant déjà échoué une fois (scénario réseau instable). */
   private readonly failedOnce = new Set<string>()
+  /** Barèmes des quiz en mémoire (QM-24). */
+  private readonly baremes = new Map<string, QuizBareme>()
 
   constructor(options: MockServerOptions = {}) {
     this.latencyMs = options.latencyMs ?? 400
@@ -265,6 +268,24 @@ export class MockServer {
       nbQuestions: input.questions.length,
     })
     this.persistCourses()
+    this.baremes.set(quizId, {
+      quizId,
+      courseId: course.id,
+      quizTitle: input.titre.trim(),
+      type: 'NOTE',
+      bonusActive: true,
+      pointsMax: input.questions.length * 1000,
+      questions: input.questions.map((q, index) => ({
+        questionId: `${quizId}-q-${index + 1}`,
+        statement: q.enonce,
+        typeLabel: q.type === 'QCM' ? 'QCM' : 'Réponse libre',
+        hasCorrectAnswer:
+          q.type === 'QCM'
+            ? (q.configuration as { options: { correct: boolean }[] }).options.some((o) => o.correct)
+            : (q.configuration as { reponsesAcceptees: string[] }).reponsesAcceptees.length > 0,
+        points: 1000,
+      })),
+    })
 
     return { id: quizId, idCours: course.id, titre: input.titre.trim(), apresPage: input.apresPage, questions: input.questions }
   }
@@ -288,6 +309,80 @@ export class MockServer {
     if (configuration.note && configuration.reponsesAcceptees.every((answer) => answer.trim().length === 0)) {
       throw new ApiError(400, 'LIBRE_REPONSE_REQUISE')
     }
+  }
+
+  // ───────────────────────────── QM-24 : GET / PUT /api/quiz/{id}/bareme ─────────────────────────────
+
+  private resolveQuizBareme(quizId: string): { course: MockCourse; bareme: QuizBareme } {
+    for (const course of this.courses) {
+      const insertion = course.insertions.find((i) => i.type === 'QUIZ' && i.id === quizId)
+      if (!insertion) continue
+      this.ownedCourse(course.id)
+      const existing = this.baremes.get(quizId)
+      if (existing) return { course, bareme: existing }
+
+      const count = Math.max(1, insertion.nbQuestions ?? 3)
+      const questions = Array.from({ length: count }, (_, idx) => ({
+        questionId: `${quizId}-q-${idx + 1}`,
+        statement: `Question ${idx + 1} de « ${insertion.titre} »`,
+        typeLabel: idx === 1 ? 'QCM multiple' : 'QCM',
+        hasCorrectAnswer: true,
+        points: 1000,
+      }))
+      const created: QuizBareme = {
+        quizId,
+        courseId: course.id,
+        quizTitle: insertion.titre,
+        type: 'NOTE',
+        bonusActive: true,
+        pointsMax: count * 1000,
+        questions,
+      }
+      this.baremes.set(quizId, created)
+      return { course, bareme: created }
+    }
+    throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+  }
+
+  async getBareme(quizId: string): Promise<QuizBareme> {
+    await this.simulateNetwork()
+    return structuredClone(this.resolveQuizBareme(quizId).bareme)
+  }
+
+  async updateBareme(quizId: string, update: BaremeUpdate): Promise<QuizBareme> {
+    await this.simulateNetwork()
+    const { course, bareme } = this.resolveQuizBareme(quizId)
+    if (this.isInSession(course.id)) throw new ApiError(409, 'QUIZ_EN_SEANCE')
+    if (update.type !== 'NOTE' && update.type !== 'SONDAGE') throw new ApiError(400, 'VALIDATION')
+
+    const pointsById = new Map(update.questions.map((q) => [q.questionId, q.points]))
+    for (const q of update.questions) {
+      if (!bareme.questions.some((known) => known.questionId === q.questionId)) {
+        throw new ApiError(400, 'VALIDATION')
+      }
+      if (!Number.isInteger(q.points) || q.points < 0 || q.points > 2000) {
+        throw new ApiError(400, 'VALIDATION')
+      }
+    }
+
+    if (update.type === 'NOTE' && bareme.questions.some((q) => !q.hasCorrectAnswer)) {
+      throw new ApiError(422, 'QUESTIONS_SANS_BONNE_REPONSE')
+    }
+
+    // RB-06 : en mode Sondage, les points et le bonus sont conservés en base même si masqués à l'écran.
+    const nextQuestions = bareme.questions.map((q) => ({
+      ...q,
+      points: update.type === 'NOTE' ? (pointsById.get(q.questionId) ?? q.points) : q.points,
+    }))
+    const updated: QuizBareme = {
+      ...bareme,
+      type: update.type,
+      bonusActive: update.type === 'NOTE' ? update.bonusActive : bareme.bonusActive,
+      pointsMax: nextQuestions.reduce((sum, q) => sum + q.points, 0),
+      questions: nextQuestions,
+    }
+    this.baremes.set(quizId, updated)
+    return structuredClone(updated)
   }
 
   // ───────────────────────────── POST /cours/{id}/versions/{n}/insertions (CU1.4) ─────────────────────────────

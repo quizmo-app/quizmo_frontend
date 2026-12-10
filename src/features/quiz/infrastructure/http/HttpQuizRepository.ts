@@ -1,13 +1,19 @@
 import { withAppErrors } from '@/shared/infrastructure/http/ApiError'
 import { requestJson } from '@/shared/infrastructure/http/httpClient'
+import type { BaremeUpdate, QuizBareme } from '../../domain/Bareme'
 import type { NewQuiz, Quiz } from '../../domain/Quiz'
 import type { QuizRepository } from '../../domain/QuizRepository'
-import { toQuiz, toQuizCreateHttpDto, type QuizDetailHttpDto } from './QuizHttpDto'
+import {
+  toBaremeUpdateHttpDto,
+  toQuiz,
+  toQuizBareme,
+  toQuizCreateHttpDto,
+  type BaremeHttpDto,
+  type QuizDetailHttpDto,
+} from './QuizHttpDto'
 
 /**
- * Adaptateur HTTP du port `QuizRepository` (QM-12) : POST /api/cours/{id}/quiz crée le quiz,
- * ses questions et son insertion en une transaction. Les erreurs 400 `VALIDATION` sont
- * ramenées au code de leur premier détail (httpClient), comme le serveur mock.
+ * Adaptateur HTTP du port `QuizRepository` (QM-12, QM-24).
  */
 export class HttpQuizRepository implements QuizRepository {
   createQuiz(courseId: string, quiz: NewQuiz): Promise<Quiz> {
@@ -17,6 +23,29 @@ export class HttpQuizRepository implements QuizRepository {
         json: toQuizCreateHttpDto(quiz),
       })
       return toQuiz(dto, quiz.afterPage)
+    })
+  }
+
+  getBareme(quizId: string): Promise<QuizBareme> {
+    return withAppErrors(async () => {
+      const [detail, bareme] = await Promise.all([
+        requestJson<QuizDetailHttpDto>(`/quiz/${quizId}`),
+        requestJson<BaremeHttpDto>(`/quiz/${quizId}/bareme`),
+      ])
+      return toQuizBareme(detail, bareme)
+    })
+  }
+
+  updateBareme(quizId: string, bareme: BaremeUpdate): Promise<QuizBareme> {
+    return withAppErrors(async () => {
+      const [detail, updated] = await Promise.all([
+        requestJson<QuizDetailHttpDto>(`/quiz/${quizId}`),
+        requestJson<BaremeHttpDto>(`/quiz/${quizId}/bareme`, {
+          method: 'PUT',
+          json: toBaremeUpdateHttpDto(bareme),
+        }),
+      ])
+      return toQuizBareme(detail, updated)
     })
   }
 }

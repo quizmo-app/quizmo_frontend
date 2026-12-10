@@ -28,6 +28,9 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'QUIZ_IN_SESSION' // 409 (QM-24) : séance de ce quiz en cours, barème figé
+  | 'QUESTIONS_WITHOUT_CORRECT_ANSWER' // 422 (QM-24) : passage en Noté sans bonne réponse
+  | 'POINTS_INVALID' // 400 (QM-24) : points hors bornes (0..2000) ou non entiers
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -78,5 +81,9 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
     'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  QUIZ_IN_SESSION: 'Une séance de ce quiz est en cours. Terminez-la pour modifier le barème.',
+  QUESTIONS_WITHOUT_CORRECT_ANSWER:
+    'Certaines questions n’ont pas de bonne réponse. Ajoutez une bonne réponse avant de passer ce quiz en mode Noté.',
+  POINTS_INVALID: 'Les points doivent être un nombre entier compris entre 0 et 2000.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }

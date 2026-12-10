@@ -13,6 +13,7 @@ export function toInsertion(dto: InsertionDto): Insertion {
   return {
     id: dto.id,
     kind: dto.type === 'QUIZ' ? 'quiz' : 'leaderboard',
+    quizId: dto.type === 'QUIZ' ? dto.id : undefined,
     title: dto.titre,
     questionCount: dto.nb_questions,
     afterPage: dto.after_page,

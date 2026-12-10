@@ -8,6 +8,7 @@
  *  - `afterPage` du quiz créé → `insertion.apresPage` de la réponse, sinon la page demandée
  *  - question de type RELIER → non prise en charge par le domaine (MCQ / OPEN uniquement)
  */
+import { DEFAULT_POINTS, computePointsMax, type BaremeUpdate, type QuestionBareme, type QuizBareme, type QuizScoringType } from '../../domain/Bareme'
 import type { NewQuiz, Question, Quiz } from '../../domain/Quiz'
 
 interface QcmConfigurationHttpDto {
@@ -108,6 +109,61 @@ export function toQuiz(dto: QuizDetailHttpDto, requestedAfterPage: number): Quiz
     courseId: String(dto.idCours),
     title: dto.titre,
     afterPage: dto.insertion?.apresPage ?? requestedAfterPage,
+    questions,
+  }
+}
+
+/** GET /api/quiz/{id}/bareme et PUT /api/quiz/{id}/bareme (QM-24). */
+export interface BaremeHttpDto {
+  idQuiz: number
+  type: QuizScoringType
+  bonusActif: boolean | null
+  pointsMax: number | null
+  questions: { idQuestion: number; points: number | null }[]
+}
+
+export interface BaremeUpdateHttpDto {
+  type: QuizScoringType
+  bonusActif: boolean
+  questions: { idQuestion: number; points: number }[]
+}
+
+function questionHasCorrectAnswer(question: QuizDetailHttpDto['questions'][number]): boolean {
+  if (question.type === 'QCM') return question.configuration.options.some((o) => o.correcte)
+  if (question.type === 'LIBRE') return question.configuration.reponsesAcceptees.length > 0
+  return true
+}
+
+function questionTypeLabel(type: QuizDetailHttpDto['questions'][number]['type']): string {
+  if (type === 'QCM') return 'QCM'
+  if (type === 'LIBRE') return 'Réponse libre'
+  return 'Points à relier'
+}
+
+export function toBaremeUpdateHttpDto(bareme: BaremeUpdate): BaremeUpdateHttpDto {
+  return {
+    type: bareme.type,
+    bonusActif: bareme.bonusActive,
+    questions: bareme.questions.map((q) => ({ idQuestion: Number(q.questionId), points: q.points })),
+  }
+}
+
+export function toQuizBareme(detail: QuizDetailHttpDto, bareme: BaremeHttpDto): QuizBareme {
+  const pointsById = new Map(bareme.questions.map((q) => [String(q.idQuestion), q.points ?? DEFAULT_POINTS]))
+  const questions: QuestionBareme[] = detail.questions.map((q) => ({
+    questionId: String(q.idQuestion),
+    statement: q.enonce,
+    typeLabel: questionTypeLabel(q.type),
+    hasCorrectAnswer: questionHasCorrectAnswer(q),
+    points: pointsById.get(String(q.idQuestion)) ?? DEFAULT_POINTS,
+  }))
+  return {
+    quizId: String(detail.idQuiz),
+    courseId: String(detail.idCours),
+    quizTitle: detail.titre,
+    type: bareme.type,
+    bonusActive: bareme.bonusActif ?? true,
+    pointsMax: bareme.pointsMax ?? computePointsMax(questions),
     questions,
   }
 }

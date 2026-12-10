@@ -19,6 +19,8 @@ export type InsertionKind = 'quiz' | 'leaderboard'
 export interface Insertion {
   id: string
   kind: InsertionKind
+  /** Identifiant du quiz associé (si `kind === 'quiz'`). */
+  quizId?: string
   title: string
   /** Nombre de questions (quiz uniquement). */
   questionCount?: number
