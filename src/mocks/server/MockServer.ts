@@ -1,6 +1,8 @@
 import type {
+  AlerteVersionDto,
   CoursDto,
   InsertionDto,
+  NouvelleVersionDto,
   StructureCoursDto,
   StructurePositionsDto,
 } from '@/features/courses/infrastructure/CourseDto'
@@ -344,6 +346,55 @@ export class MockServer {
     })
     course.dateMaj = new Date().toISOString()
     this.persistCourses()
+  }
+
+  // ───────────────────────────── QM-16 : POST /api/cours/{id}/versions ─────────────────────────────
+
+  async updateVersion(
+    courseId: string,
+    fichier: { name: string; type: string; size: number },
+  ): Promise<NouvelleVersionDto> {
+    await this.simulateNetwork()
+    const course = this.ownedCourse(courseId)
+    this.assertEditable(course)
+
+    const estPdf = fichier.type === 'application/pdf' || fichier.name.toLowerCase().endsWith('.pdf')
+    if (!estPdf) throw new ApiError(415, 'FORMAT_NON_PDF')
+    if (fichier.size === 0) throw new ApiError(400, 'FICHIER_MANQUANT')
+    if (fichier.size > MAX_FILE_SIZE) throw new ApiError(413, 'FICHIER_TROP_VOLUMINEUX')
+    if (fichier.name.toLowerCase().includes('illisible')) throw new ApiError(422, 'PDF_ILLISIBLE')
+    if (fichier.name.toLowerCase().includes('erreur')) throw new ApiError(503, 'BDD_INDISPONIBLE')
+
+    const pageCount = Math.max(1, Math.round(fichier.size / (80 * 1024)))
+    const nextNumber = Math.max(0, ...course.versions.map((v) => v.numero)) + 1
+    course.versions = [
+      ...course.versions.map((v) => ({ ...v, estCourante: false })),
+      {
+        numero: nextNumber,
+        estCourante: true,
+        pages: Array.from({ length: pageCount }, () => ({ titre: '', points: [] })),
+      },
+    ]
+
+    const alertes: AlerteVersionDto[] = []
+    course.insertions = course.insertions.map((insertion) => {
+      if (insertion.apresPage <= pageCount) return insertion
+      alertes.push({
+        id_insertion: insertion.id,
+        type: insertion.type,
+        titre: insertion.titre,
+        apres_page_avant: insertion.apresPage,
+        apres_page: pageCount,
+      })
+      return { ...insertion, apresPage: pageCount }
+    })
+    course.dateMaj = new Date().toISOString()
+    this.persistCourses()
+
+    return {
+      ...this.toStructureDto(course),
+      alertes,
+    }
   }
 
   // ───────────────────────────── QM-17 : DELETE /api/v1/courses/{id} ─────────────────────────────

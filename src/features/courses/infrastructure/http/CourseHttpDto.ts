@@ -18,7 +18,7 @@
  *  - `order` à l'enregistrement → non envoyé : PUT …/structure ne prend que `apresPage`
  */
 import type { Course } from '../../domain/Course'
-import type { CourseStructure, Insertion, InsertionPlacement } from '../../domain/CourseStructure'
+import type { CourseStructure, Insertion, InsertionPlacement, VersionUpdateAlert, VersionUpdateResult } from '../../domain/CourseStructure'
 
 /** GET /api/cours → 200 : une ligne du tableau de bord. */
 export interface CoursResumeHttpDto {
@@ -144,4 +144,37 @@ export function toCourseStructure(dto: CoursDetailHttpDto, quizzes: QuizResumeHt
 
 export function toPositionsHttpDto(placements: InsertionPlacement[]): PositionInsertionHttpDto[] {
   return placements.map((p) => ({ idInsertion: Number(p.id), apresPage: p.afterPage }))
+}
+
+/** Alerte renvoyée par POST /api/cours/{id}/versions quand une insertion est déplacée sur la dernière page. */
+export interface AlerteHttpDto {
+  idInsertion: number
+  type: 'QUIZ' | 'LEADERBOARD'
+  idQuiz?: number | null
+  idLeaderboard?: number | null
+  titre: string
+  apresPageAvant: number
+  apresPage: number
+}
+
+/** POST /api/cours/{id}/versions (multipart `fichier`) → 200. */
+export interface NouvelleVersionHttpDto extends CoursDetailHttpDto {
+  alertes: AlerteHttpDto[]
+}
+
+function toVersionUpdateAlert(dto: AlerteHttpDto): VersionUpdateAlert {
+  return {
+    insertionId: String(dto.idInsertion),
+    kind: dto.type === 'QUIZ' ? 'quiz' : 'leaderboard',
+    title: dto.titre,
+    previousAfterPage: dto.apresPageAvant,
+    newAfterPage: dto.apresPage,
+  }
+}
+
+export function toVersionUpdateResult(dto: NouvelleVersionHttpDto, quizzes: QuizResumeHttpDto[]): VersionUpdateResult {
+  return {
+    structure: toCourseStructure(dto, quizzes),
+    alerts: dto.alertes.map(toVersionUpdateAlert),
+  }
 }

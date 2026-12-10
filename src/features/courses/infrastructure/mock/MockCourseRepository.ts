@@ -5,11 +5,13 @@ import type { CourseRepository, PageImage, PageThumbnailRenderer } from '../../d
 import type {
   CourseStructure,
   InsertionPlacement,
+  VersionUpdateResult,
 } from '../../domain/CourseStructure'
 import { toCourse } from '../courseMapper'
 import {
   toCourseStructure,
   toPositionsDto,
+  toVersionUpdateResult,
 } from '../structureMapper'
 
 /**
@@ -42,6 +44,10 @@ export class MockCourseRepository implements CourseRepository {
 
   saveStructure(courseId: string, placements: InsertionPlacement[]): Promise<void> {
     return withAppErrors(() => this.server.saveStructure(courseId, toPositionsDto(placements)))
+  }
+
+  updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult> {
+    return withAppErrors(async () => toVersionUpdateResult(await this.server.updateVersion(courseId, fichier)))
   }
 
   deleteCourse(courseId: string): Promise<void> {

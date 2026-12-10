@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams } from 'react-router'
 import { paths, type FlashState } from '@/shared/routing/paths'
 import { useFlash } from '@/shared/routing/useFlash'
@@ -18,6 +18,7 @@ import { EmptyState } from '../components/EmptyState'
 import { plural } from '../format'
 import { InsertionChip } from './InsertionChip'
 import { PageThumbnail } from './PageThumbnail'
+import { UpdateCourseVersionForm } from './UpdateCourseVersionForm'
 
 /**
  * EF-03 → EF-06 — Éditeur de cours : miniatures des pages de la version active,
@@ -33,6 +34,7 @@ export function CourseEditorPage({
   const { courseId = '' } = useParams()
   const editor = useCourseEditor(repository, courseId)
   const deletion = useCourseDeletion(repository)
+  const [updatingVersion, setUpdatingVersion] = useState(false)
   const navigate = useNavigate()
   const flash = useFlash()
 
@@ -141,6 +143,17 @@ export function CourseEditorPage({
           </Button>
           <Button
             variant="secondary"
+            disabled={readOnly}
+            title={readOnly ? 'Ce cours est en lecture seule.' : undefined}
+            onClick={() => {
+              editor.clearVersionUpdateError()
+              setUpdatingVersion((open) => !open)
+            }}
+          >
+            Mettre à jour le PDF
+          </Button>
+          <Button
+            variant="secondary"
             onClick={() => {
               enterFullscreen()
               navigate(paths.presentation(structure.courseId))
@@ -172,7 +185,50 @@ export function CourseEditorPage({
           <Notice title="Cours archivé">Ce cours est en lecture seule. Vous pouvez encore le consulter ou le supprimer.</Notice>
         )}
         {editor.save.status === 'saved' && <Notice tone="success">Structure du cours enregistrée.</Notice>}
+        {editor.versionUpdate.status === 'updated' && (
+          <Notice
+            tone={editor.versionUpdate.alerts.length > 0 ? 'info' : 'success'}
+            title={`Version ${editor.versionUpdate.version} importée (${plural(editor.versionUpdate.pageCount, 'page')})`}
+          >
+            {editor.versionUpdate.alerts.length === 0 ? (
+              'Tous les quiz et classements ont été conservés à leur page.'
+            ) : (
+              <div>
+                <p>
+                  Le nouveau PDF comporte moins de pages. Les éléments suivants ont été replacés après la dernière page
+                  (vous pouvez les repositionner ci-dessous) :
+                </p>
+                <ul className="mt-(--space-2) list-disc pl-(--space-5)">
+                  {editor.versionUpdate.alerts.map((alert) => (
+                    <li key={alert.insertionId}>
+                      « {alert.title} » (page {alert.previousAfterPage} → page {alert.newAfterPage})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Notice>
+        )}
       </div>
+
+      {updatingVersion && !readOnly && (
+        <div className="mt-(--space-5)">
+          <UpdateCourseVersionForm
+            currentVersion={structure.version}
+            uploading={editor.versionUpdate.status === 'uploading'}
+            error={editor.versionUpdate.status === 'error' ? editor.versionUpdate.error : null}
+            onSubmit={async (fichier) => {
+              const ok = await editor.updateVersion(fichier)
+              if (ok) setUpdatingVersion(false)
+              return ok
+            }}
+            onCancel={() => {
+              editor.clearVersionUpdateError()
+              setUpdatingVersion(false)
+            }}
+          />
+        </div>
+      )}
 
       <section className="mt-(--space-5)" aria-labelledby="pages-title">
         <div className="flex flex-wrap items-baseline justify-between gap-(--space-2)">

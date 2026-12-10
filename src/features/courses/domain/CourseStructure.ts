@@ -35,6 +35,21 @@ export interface InsertionPlacement {
   order: number
 }
 
+/** Alerte retournée lors d'une mise à jour de version (QM-16) quand une insertion dépassait le nouveau nombre de pages. */
+export interface VersionUpdateAlert {
+  insertionId: string
+  kind: InsertionKind
+  title: string
+  previousAfterPage: number
+  newAfterPage: number
+}
+
+/** Résultat d'une mise à jour de version (QM-16) : nouvelle structure et alertes éventuelles. */
+export interface VersionUpdateResult {
+  structure: CourseStructure
+  alerts: VersionUpdateAlert[]
+}
+
 // ───────────────────────────── Règles métier pures ─────────────────────────────
 
 /** Insertions placées après la page `page`, dans l'ordre d'affichage. */
