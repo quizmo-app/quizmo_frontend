@@ -64,38 +64,4 @@ describe('MockPresentationRepository + cas d’usage CU2.1', () => {
     await expectCode(repository.getCoursePage(params), 'NETWORK')
     await expect(repository.getCoursePage(params)).resolves.toMatchObject({ pdfPage: 3, mediaType: 'image/svg+xml' })
   })
-
-  it('QM-15 : lance un quiz (code à 6 caractères), refuse le démarrage sans participant, puis déroule jusqu’au podium', async () => {
-    const plan = await startPresentation(repository, SCENARIO_IDS.nominal)
-    const quizIndex = plan.items.findIndex((item) => item.kind === 'quiz')
-    expect(quizIndex).toBeGreaterThan(-1)
-    await recordPosition(repository, plan, quizIndex)
-
-    const session = await repository.launchQuizSession(plan.course.id)
-    expect(session.code).toHaveLength(6)
-    expect(session.state).toBe('EN_ATTENTE')
-
-    // RL-09 : relancer pendant la séance reprend la même session et le même code
-    const resumed = await repository.launchQuizSession(plan.course.id)
-    expect(resumed.sessionId).toBe(session.sessionId)
-    expect(resumed.code).toBe(session.code)
-
-    // RL-04 : démarrer sans participant est refusé (409 AUCUN_PARTICIPANT)
-    await expectCode(repository.startQuizSession(session.sessionId), 'NO_PARTICIPANTS')
-
-    // Après polling, des participants rejoignent → démarrage puis question suivante jusqu'à TERMINEE
-    await repository.getQuizSession(session.sessionId)
-    const withParticipants = await repository.getQuizSession(session.sessionId)
-    expect(withParticipants.participantCount).toBeGreaterThan(0)
-
-    let running = await repository.startQuizSession(session.sessionId)
-    expect(running.state).toBe('EN_COURS')
-    expect(running.currentQuestion?.order).toBe(1)
-
-    for (let i = 1; i <= running.questionCount; i++) {
-      running = await repository.nextQuizQuestion(session.sessionId)
-    }
-    expect(running.state).toBe('TERMINEE')
-    expect(running.ranking.length).toBeGreaterThan(0)
-  })
 })

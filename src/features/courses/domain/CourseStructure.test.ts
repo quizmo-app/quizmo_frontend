@@ -5,6 +5,7 @@ import {
   insertionsAfter,
   moveInsertion,
   shiftInsertion,
+  withoutQuiz,
   type Insertion,
 } from './CourseStructure'
 
@@ -25,9 +26,16 @@ describe('moveInsertion', () => {
     expect(insertionsAfter(moved, 4).map((i) => i.order)).toEqual([1, 2, 3])
   })
 
-  it('borne la page cible entre 0 et N', () => {
+  it('borne la page cible entre 1 et N (CU1.7 R17-10)', () => {
     expect(moveInsertion([quiz('a', 2)], 'a', 99, 5)[0].afterPage).toBe(5)
-    expect(moveInsertion([quiz('a', 2)], 'a', -3, 5)[0].afterPage).toBe(0)
+    expect(moveInsertion([quiz('a', 2)], 'a', 0, 5)[0].afterPage).toBe(1)
+    expect(moveInsertion([quiz('a', 2)], 'a', -3, 5)[0].afterPage).toBe(1)
+  })
+
+  it('déplace le quiz de la page 3 à la page 5 (CU1.7 R17-09)', () => {
+    const moved = moveInsertion([quiz('q1', 3), quiz('q2', 8)], 'q1', 5, 10)
+    expect(insertionsAfter(moved, 5).map((i) => i.id)).toEqual(['q1'])
+    expect(insertionsAfter(moved, 3)).toEqual([])
   })
 })
 
@@ -44,8 +52,8 @@ describe('shiftInsertion', () => {
     expect(insertionsAfter(forward, 3).map((i) => i.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('ne sort pas des positions 0..N', () => {
-    const list = [quiz('a', 0)]
+  it('ne sort pas des positions 1..N', () => {
+    const list = [quiz('a', 1)]
     expect(shiftInsertion(list, 'a', -1, 5)).toBe(list)
     const last = [quiz('z', 5)]
     expect(shiftInsertion(last, 'z', 1, 5)).toBe(last)
@@ -59,9 +67,15 @@ describe('contrôles de la structure', () => {
     expect(hasPlacementChanges(saved, [quiz('a', 3)])).toBe(true)
   })
 
-  it('signale les insertions hors des positions 0..N', () => {
+  it('signale les insertions hors des positions 1..N (page 0, puis page 11 sur 10)', () => {
     expect(
       findMisplacedInsertions([quiz('a', -1), quiz('z', 0), quiz('b', 3), quiz('c', 7)], 5).map((i) => i.id),
-    ).toEqual(['a', 'c'])
+    ).toEqual(['a', 'z', 'c'])
+    expect(findMisplacedInsertions([quiz('q1', 11)], 10).map((i) => i.id)).toEqual(['q1'])
+  })
+
+  it('retire le quiz supprimé, et lui seul (CU1.7 R17-11)', () => {
+    const list = [{ ...quiz('i1', 3), quizId: '1' }, { ...quiz('i2', 8), quizId: '2' }, { ...quiz('lb', 8, 2), kind: 'leaderboard' as const }]
+    expect(withoutQuiz(list, '2').map((i) => i.id)).toEqual(['i1', 'lb'])
   })
 })

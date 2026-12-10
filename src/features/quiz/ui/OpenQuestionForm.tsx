@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AppErrorCode } from '@/shared/domain/AppError'
 import { defaultMessages } from '@/shared/domain/AppError'
 import { Button } from '@/shared/ui/Button'
@@ -11,6 +12,7 @@ export function OpenQuestionForm({
   onRemove,
   onMoveUp,
   onMoveDown,
+  imageField,
 }: {
   question: OpenQuestion
   index: number
@@ -19,6 +21,8 @@ export function OpenQuestionForm({
   onRemove: () => void
   onMoveUp: () => void
   onMoveDown: () => void
+  /** QM-26 : champ « Image » affiché sous l'énoncé. */
+  imageField?: ReactNode
 }) {
   function updateAnswer(answerIndex: number, value: string) {
     onChange({ ...question, acceptedAnswers: question.acceptedAnswers.map((answer, i) => (i === answerIndex ? value : answer)) })
@@ -55,6 +59,8 @@ export function OpenQuestionForm({
         onChange={(event) => onChange({ ...question, statement: event.target.value })}
         className="rounded-sm border border-border bg-surface-300 px-(--space-3) py-(--space-2) typo-body text-ink"
       />
+
+      {imageField}
 
       <label className="typo-label text-ink-muted">Durée (secondes)</label>
       <input

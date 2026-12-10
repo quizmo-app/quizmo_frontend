@@ -12,7 +12,6 @@
  *                une reprise restée sur le premier élément est vue comme une ouverture)
  */
 import type { PlanItem, PresentationPlan } from '../../domain/PresentationPlan'
-import type { QuizSession, QuizSessionState } from '../../domain/QuizSession'
 
 export interface PlanElementHttpDto {
   position: number
@@ -26,34 +25,6 @@ export interface PlanElementHttpDto {
   apresPage?: number | null
 }
 
-export interface QuestionEnCoursHttpDto {
-  idQuestion: number
-  ordre: number
-  type: string
-  enonce: string
-  duree: number
-  ouverteLe: string
-  etat?: string
-}
-
-export interface LigneClassementHttpDto {
-  rang: number
-  pseudo: string
-  score: number
-}
-
-export interface SessionQuizHttpDto {
-  idSession: number
-  idQuiz: number
-  code: string
-  lien: string
-  etat: QuizSessionState
-  nbParticipants: number
-  nbQuestions: number
-  questionCourante?: QuestionEnCoursHttpDto | null
-  classement?: LigneClassementHttpDto[]
-}
-
 /** GET /api/cours/{id}/presentation (et toutes les actions de navigation) → 200. */
 export interface PlanPresentationHttpDto {
   idPresentation: number
@@ -65,7 +36,6 @@ export interface PlanPresentationHttpDto {
   nbElements: number
   element: PlanElementHttpDto
   elements: PlanElementHttpDto[]
-  session?: SessionQuizHttpDto | null
 }
 
 /** GET /api/cours/{id}/quiz → 200 (résumé, utilisé pour le nombre de questions). */
@@ -108,33 +78,5 @@ export function toPresentationPlan(dto: PlanPresentationHttpDto, quizzes: QuizRe
     items: dto.elements.map((e) => toPlanItem(e, questionCounts)),
     startIndex: Math.max(0, dto.positionCourante - 1),
     resumed: dto.positionCourante > 1,
-  }
-}
-
-export function toQuizSession(dto: SessionQuizHttpDto): QuizSession {
-  return {
-    sessionId: String(dto.idSession),
-    quizId: String(dto.idQuiz),
-    code: dto.code,
-    link: dto.lien,
-    state: dto.etat,
-    participantCount: dto.nbParticipants,
-    questionCount: dto.nbQuestions,
-    currentQuestion: dto.questionCourante
-      ? {
-          questionId: String(dto.questionCourante.idQuestion),
-          order: dto.questionCourante.ordre,
-          type: dto.questionCourante.type,
-          statement: dto.questionCourante.enonce,
-          durationSeconds: dto.questionCourante.duree,
-          openedAt: dto.questionCourante.ouverteLe,
-          state: dto.questionCourante.etat ?? 'EN_COURS',
-        }
-      : null,
-    ranking: (dto.classement ?? []).map((row) => ({
-      rank: row.rang,
-      pseudo: row.pseudo,
-      score: row.score,
-    })),
   }
 }

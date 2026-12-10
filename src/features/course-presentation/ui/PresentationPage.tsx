@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
+import type { LiveSessionGateway } from '@/features/live-quiz/domain/LiveSessionGateway'
+import { QuizPilot } from '@/features/live-quiz/ui/pilot/QuizPilot'
 import { paths, type FlashState } from '@/shared/routing/paths'
 import { enterFullscreen, exitFullscreen, useFullscreen } from '@/shared/ui/fullscreen'
 import { useCoursePage } from '../application/useCoursePage'
 import { usePresentation } from '../application/usePresentation'
-import { useQuizSession } from '../application/useQuizSession'
 import type { PresentationRepository } from '../domain/PresentationRepository'
 import { isFirst, isLast, itemLabel } from '../domain/planQueries'
 import { CoursePageView } from './components/CoursePageView'
 import { LeaderboardSlide } from './components/LeaderboardSlide'
 import { PlanPanel } from './components/PlanPanel'
 import { PresentationToolbar } from './components/PresentationToolbar'
-import { QuizSessionView } from './components/QuizSessionView'
 import { QuizSlide } from './components/QuizSlide'
 import { InterruptedOverlay, LoadingScreen, RefusedScreen, ResumeToast } from './components/StatusScreens'
 import { useIdle } from './hooks/useIdle'
@@ -19,8 +19,17 @@ import { usePresenterKeyboard } from './hooks/usePresenterKeyboard'
 
 const RESUME_TOAST_MS = 4000
 
-/** CU2.1 — Présenter un cours : vue plein écran pilotée par la couche Application. */
-export function PresentationPage({ repository }: { repository: PresentationRepository }) {
+/**
+ * CU2.1 — Présenter un cours : vue plein écran pilotée par la couche Application.
+ * QM-19 : « Lancer le quiz » ouvre la séance et son pilotage (salle d'attente, questions, podium).
+ */
+export function PresentationPage({
+  repository,
+  liveGateway,
+}: {
+  repository: PresentationRepository
+  liveGateway: LiveSessionGateway
+}) {
   const { courseId = '' } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -28,12 +37,6 @@ export function PresentationPage({ repository }: { repository: PresentationRepos
   const presentation = usePresentation(repository, courseId)
   const { state, plan, index, phase, currentItem, end } = presentation
   const active = state.status === 'presenting' || state.status === 'interrupted'
-  const quizSession = useQuizSession(
-    repository,
-    courseId,
-    phase === 'quiz-running' && currentItem?.kind === 'quiz',
-    presentation.closeQuiz,
-  )
 
   const page = useCoursePage({
     repository,
@@ -110,16 +113,12 @@ export function PresentationPage({ repository }: { repository: PresentationRepos
               <QuizSlide quiz={currentItem} onLaunch={presentation.launchQuiz} disabled={state.status !== 'presenting'} />
             )}
             {phase === 'quiz-running' && currentItem.kind === 'quiz' && (
-              <QuizSessionView
-                quiz={currentItem}
-                session={quizSession.session}
-                loading={quizSession.loading}
-                busy={quizSession.busy}
-                error={quizSession.error}
-                onStart={quizSession.start}
-                onNextQuestion={quizSession.nextQuestion}
-                onCancel={quizSession.cancel}
-                onFinish={quizSession.finish}
+              <QuizPilot
+                key={currentItem.key}
+                gateway={liveGateway}
+                courseId={courseId}
+                quiz={{ quizId: currentItem.quizId, title: currentItem.title, questionCount: currentItem.questionCount }}
+                onClosed={presentation.closeQuiz}
               />
             )}
             {phase === 'leaderboard-page' && currentItem.kind === 'leaderboard' && (
