@@ -14,6 +14,7 @@ import {
 import type { InsertionRepository } from '@/features/insertion/domain/InsertionRepository'
 import { HttpInsertionRepository } from '@/features/insertion/infrastructure/http/HttpInsertionRepository'
 import { MockInsertionRepository } from '@/features/insertion/infrastructure/mock/MockInsertionRepository'
+import type { QuestionImageRepository } from '@/features/quiz/domain/QuestionImageRepository'
 import type { LeaderboardRepository, ParticipantTokenStore } from '@/features/leaderboard/domain/LeaderboardRepository'
 import { HttpLeaderboardRepository } from '@/features/leaderboard/infrastructure/http/HttpLeaderboardRepository'
 import { LocalParticipantTokenStore } from '@/features/leaderboard/infrastructure/LocalParticipantTokenStore'
@@ -22,7 +23,9 @@ import type { LiveSessionGateway, StudentLiveGateway } from '@/features/live-qui
 import { HttpLiveSessionGateway, HttpStudentLiveGateway } from '@/features/live-quiz/infrastructure/http/HttpLiveSessionGateway'
 import { MockLiveSessionGateway, MockStudentLiveGateway } from '@/features/live-quiz/infrastructure/mock/MockLiveSessionGateway'
 import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
+import { HttpQuestionImageRepository } from '@/features/quiz/infrastructure/http/HttpQuestionImageRepository'
 import { HttpQuizRepository } from '@/features/quiz/infrastructure/http/HttpQuizRepository'
+import { MockQuestionImageRepository } from '@/features/quiz/infrastructure/mock/MockQuestionImageRepository'
 import { MockQuizRepository } from '@/features/quiz/infrastructure/mock/MockQuizRepository'
 import { SCENARIO_IDS } from '@/mocks/server/fixtures'
 import { LiveQuizSimulation } from '@/mocks/server/liveQuizSimulation'
@@ -35,6 +38,7 @@ export interface Dependencies {
   pageThumbnailRenderer: PageThumbnailRenderer
   presentationRepository: PresentationRepository
   quizRepository: QuizRepository
+  questionImageRepository: QuestionImageRepository
   insertionRepository: InsertionRepository
   sessionGateway: SessionGateway
   /** QM-19 : séance en direct, côté enseignant et côté étudiant. */
@@ -81,6 +85,7 @@ export function createDependencies(): Dependencies {
       pageThumbnailRenderer: new MockPageThumbnailRenderer(server),
       presentationRepository: new MockPresentationRepository(server),
       quizRepository: new MockQuizRepository(server),
+      questionImageRepository: new MockQuestionImageRepository(server),
       insertionRepository: new MockInsertionRepository(server),
       sessionGateway: new MockSessionGateway(server),
       liveSessionGateway: new MockLiveSessionGateway(simulation),
@@ -146,6 +151,7 @@ export function createDependencies(): Dependencies {
       pageThumbnailRenderer: new HttpPageThumbnailRenderer(),
       presentationRepository: new HttpPresentationRepository(),
       quizRepository: new HttpQuizRepository(),
+      questionImageRepository: new HttpQuestionImageRepository(),
       insertionRepository: new HttpInsertionRepository(),
       sessionGateway: new HttpSessionGateway(),
       liveSessionGateway: new HttpLiveSessionGateway(),

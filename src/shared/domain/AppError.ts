@@ -28,6 +28,11 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'IMAGE_TOO_LARGE' // 413 (QM-26) : image de plus de 5 Mo
+  | 'IMAGE_FORMAT_REFUSED' // 415 (QM-26) : format d'image non accepté
+  | 'IMAGE_UNREADABLE' // 415 (QM-26) : image abîmée ou incomplète
+  | 'QUESTION_NOT_FOUND' // 404 (QM-26) : question introuvable
+  | 'QUIZ_FORBIDDEN' // 403 (QM-26) : quiz d'un autre enseignant
   | 'LIVE_SESSION_NOT_FOUND' // 404 (QM-19) : séance ou question introuvable
   | 'LIVE_FORBIDDEN' // 403 (QM-19) : séance d'un autre enseignant
   | 'LIVE_NO_PARTICIPANT' // 409 (QM-15) : aucun étudiant dans la salle d'attente
@@ -100,6 +105,12 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   TARGET_COURSE_NOT_FOUND: 'Le cours choisi est introuvable : il a peut-être été supprimé. Choisissez un autre cours.',
   TARGET_COURSE_LOCKED:
     'Le cours choisi est en cours de présentation. Terminez la séance avant d’y copier un quiz, ou choisissez un autre cours.',
+  IMAGE_TOO_LARGE: "L'image dépasse la taille maximale autorisée (5 Mo). Réduisez ou compressez l'image, puis réessayez.",
+  IMAGE_FORMAT_REFUSED: "Format d'image non accepté. Choisissez une image PNG, JPEG, WebP ou SVG.",
+  IMAGE_UNREADABLE:
+    "L'image est illisible (fichier abîmé ou incomplet). Réenregistrez-la depuis votre logiciel d'image, puis réessayez.",
+  QUESTION_NOT_FOUND: 'Cette question est introuvable. Revenez au cours, puis rouvrez le quiz.',
+  QUIZ_FORBIDDEN: 'Ce quiz appartient à un autre enseignant : vous ne pouvez pas modifier ses images.',
   LIVE_SESSION_NOT_FOUND: 'Cette séance de quiz est introuvable. Clôturez le quiz, puis relancez-le depuis la présentation.',
   LIVE_FORBIDDEN: 'Cette séance de quiz appartient à un autre enseignant.',
   LIVE_NO_PARTICIPANT: 'Aucun étudiant n’a rejoint le quiz. Attendez qu’au moins un étudiant saisisse le code.',
