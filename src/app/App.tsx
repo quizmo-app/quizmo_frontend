@@ -5,6 +5,7 @@ import { PresentationPage } from '@/features/course-presentation/ui/Presentation
 import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
+import { QuestionResultsPage } from '@/features/question-results/ui/QuestionResultsPage'
 import { paths } from '@/shared/routing/paths'
 import { createDependencies, type Dependencies } from './di/container'
 import { MockDevPanel } from './MockDevPanel'
@@ -25,6 +26,7 @@ function createAppRouter({
   presentationRepository,
   quizRepository,
   insertionRepository,
+  questionResultsRepository,
   sessionGateway,
   devTools,
 }: Dependencies) {
@@ -56,6 +58,10 @@ function createAppRouter({
       element: <CourseEditorPage repository={courseRepository} thumbnails={pageThumbnailRenderer} />,
     },
     { path: '/cours/:courseId/presenter', element: <PresentationPage repository={presentationRepository} /> },
+    {
+      path: '/seances/:sessionId/questions/:questionId/resultats',
+      element: <QuestionResultsPage repository={questionResultsRepository} />,
+    },
     { path: '/connexion', element: <LoginPage gateway={sessionGateway} /> },
     { path: '*', element: <Navigate to={paths.dashboard} replace /> },
   ])

@@ -14,6 +14,9 @@ import {
 import type { InsertionRepository } from '@/features/insertion/domain/InsertionRepository'
 import { HttpInsertionRepository } from '@/features/insertion/infrastructure/http/HttpInsertionRepository'
 import { MockInsertionRepository } from '@/features/insertion/infrastructure/mock/MockInsertionRepository'
+import type { QuestionResultsRepository } from '@/features/question-results/domain/QuestionResultsRepository'
+import { HttpQuestionResultsRepository } from '@/features/question-results/infrastructure/http/HttpQuestionResultsRepository'
+import { MockQuestionResultsRepository } from '@/features/question-results/infrastructure/mock/MockQuestionResultsRepository'
 import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
 import { HttpQuizRepository } from '@/features/quiz/infrastructure/http/HttpQuizRepository'
 import { MockQuizRepository } from '@/features/quiz/infrastructure/mock/MockQuizRepository'
@@ -27,6 +30,7 @@ export interface Dependencies {
   presentationRepository: PresentationRepository
   quizRepository: QuizRepository
   insertionRepository: InsertionRepository
+  questionResultsRepository: QuestionResultsRepository
   sessionGateway: SessionGateway
   /** Outils de démonstration, présents uniquement en mode mock. */
   devTools?: DevTools
@@ -50,6 +54,7 @@ export function createDependencies(): Dependencies {
       presentationRepository: new MockPresentationRepository(server),
       quizRepository: new MockQuizRepository(server),
       insertionRepository: new MockInsertionRepository(server),
+      questionResultsRepository: new MockQuestionResultsRepository(server),
       sessionGateway: new MockSessionGateway(server),
       devTools: {
         resetMockData: () => server.reset(),
@@ -70,6 +75,7 @@ export function createDependencies(): Dependencies {
       presentationRepository: new HttpPresentationRepository(),
       quizRepository: new HttpQuizRepository(),
       insertionRepository: new HttpInsertionRepository(),
+      questionResultsRepository: new HttpQuestionResultsRepository(),
       sessionGateway: new HttpSessionGateway(),
     }
   }

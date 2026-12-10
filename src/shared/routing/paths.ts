@@ -4,6 +4,8 @@ export const paths = {
   course: (courseId: string) => `/cours/${encodeURIComponent(courseId)}`,
   presentation: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/presenter`,
   courseEditor: (courseId: string) => `/cours/${encodeURIComponent(courseId)}/editer`,
+  questionResults: (sessionId: string, questionId: string) =>
+    `/seances/${encodeURIComponent(sessionId)}/questions/${encodeURIComponent(questionId)}/resultats`,
   login: (redirectTo?: string) =>
     redirectTo ? `/connexion?redirection=${encodeURIComponent(redirectTo)}` : '/connexion',
 }

@@ -28,6 +28,7 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'QUESTION_NOT_CLOSED' // 409 (QM-21) : question encore en cours, résultats non disponibles
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -78,5 +79,6 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
     'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  QUESTION_NOT_CLOSED: 'La question est encore en cours. Clôturez-la pour consulter ses résultats.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }
