@@ -33,6 +33,9 @@ export type AppErrorCode =
   | 'IMAGE_UNREADABLE' // 415 (QM-26) : image abîmée ou incomplète
   | 'QUESTION_NOT_FOUND' // 404 (QM-26) : question introuvable
   | 'QUIZ_FORBIDDEN' // 403 (QM-26) : quiz d'un autre enseignant
+  | 'PARTICIPANT_UNKNOWN' // 401 (CU3.4) : jeton participant absent ou inconnu
+  | 'NOT_A_PARTICIPANT' // 403 (CU3.4) : l'étudiant n'a pas participé à cette séance
+  | 'SESSION_NOT_FOUND' // 404 (CU3.4) : séance de quiz introuvable
   | 'QUIZ_NOT_FOUND' // 404 (CU1.7) : quiz introuvable ou déjà supprimé
   | 'QUIZ_NOT_OWNED' // 403 (CU1.7) : quiz d'un cours d'un autre enseignant
   | 'QUIZ_LOCKED' // 409 (CU1.7) : cours en séance, quiz non modifiable
@@ -104,5 +107,10 @@ export const defaultMessages: Record<AppErrorCode, string> = {
     "L'image est illisible (fichier abîmé ou incomplet). Réenregistrez-la depuis votre logiciel d'image, puis réessayez.",
   QUESTION_NOT_FOUND: 'Cette question est introuvable. Revenez au cours, puis rouvrez le quiz.',
   QUIZ_FORBIDDEN: 'Ce quiz appartient à un autre enseignant : vous ne pouvez pas modifier ses images.',
+  // Messages vus par l'étudiant (CU3.4), même voix : vouvoiement, dire quoi faire.
+  PARTICIPANT_UNKNOWN:
+    "Ce navigateur n'a pas rejoint la séance. Rejoignez-la avec le code affiché au tableau pour voir le classement.",
+  NOT_A_PARTICIPANT: "Vous n'avez pas participé à cette séance : son classement est réservé à ses participants.",
+  SESSION_NOT_FOUND: 'Cette séance est introuvable. Vérifiez le lien ou demandez le code à votre enseignant.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }

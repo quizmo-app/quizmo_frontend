@@ -6,6 +6,7 @@ import type {
 } from '@/features/courses/infrastructure/CourseDto'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
 import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
+import type { ClassementDto } from '@/features/leaderboard/infrastructure/LeaderboardDto'
 import type {
   NewQuizDto,
   QuestionDetailDto,
@@ -25,6 +26,7 @@ import {
 } from './fixtures'
 import { MAX_IMAGE_BYTES } from '@/features/quiz/domain/QuestionImage'
 import { sniffImage } from './imageSignature'
+import { mockLeaderboard } from './leaderboardSession'
 import { orderPlanElements } from './orderPlanElements'
 import { renderPageSvg } from './renderPageSvg'
 
@@ -42,6 +44,7 @@ const STORAGE_KEYS = {
   presentations: 'quizmo.mock.presentations',
   courses: 'quizmo.mock.courses',
   questions: 'quizmo.mock.questions',
+  leaderboardStart: 'quizmo.mock.classement.debut',
   quizzes: 'quizmo.mock.quizzes',
 }
 
@@ -131,6 +134,7 @@ export class MockServer {
     this.storage?.removeItem(STORAGE_KEYS.quizzes)
     this.storage?.removeItem(STORAGE_KEYS.presentations)
     this.storage?.removeItem(STORAGE_KEYS.session)
+    this.restartLeaderboard()
   }
 
   // ───────────────────────────── GET /cours ─────────────────────────────
@@ -531,6 +535,27 @@ export class MockServer {
     this.presentations = this.presentations.filter((p) => p.courseId !== courseId)
     this.persistCourses()
     this.persistPresentations()
+  }
+
+  // ─────────────────────── GET /sessions/{id}/classement (CU3.4) ───────────────────────
+
+  /**
+   * Classement d'une séance simulée (`leaderboardSession.ts`). Les questions se ferment au fil
+   * du temps depuis la première consultation, horloge conservée dans `localStorage`.
+   */
+  async getLeaderboard(sessionId: string, participantToken: string): Promise<ClassementDto> {
+    await this.simulateNetwork()
+    let startedAt = this.read<number>(STORAGE_KEYS.leaderboardStart)
+    if (startedAt === null) {
+      startedAt = Date.now()
+      this.write(STORAGE_KEYS.leaderboardStart, startedAt)
+    }
+    return mockLeaderboard(sessionId, participantToken, Date.now() - startedAt)
+  }
+
+  /** Rejoue la séance simulée depuis le début (attente avant la question 1). */
+  restartLeaderboard(): void {
+    this.storage?.removeItem(STORAGE_KEYS.leaderboardStart)
   }
 
   // ───────────────────────────── Interne ─────────────────────────────

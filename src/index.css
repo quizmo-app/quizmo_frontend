@@ -9,6 +9,20 @@
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
   }
+
+  /* Marches du podium de fin de séance (CU3.4), même courbe que podium-rise. */
+  --animate-podium-grow: podium-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes podium-grow {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-podium-grow {
+    animation: none;
+  }
 }
 
 @layer base {
