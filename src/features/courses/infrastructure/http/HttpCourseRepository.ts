@@ -2,16 +2,18 @@ import { withAppErrors } from '@/shared/infrastructure/http/ApiError'
 import { requestJson, requestVoid } from '@/shared/infrastructure/http/httpClient'
 import type { Course } from '../../domain/Course'
 import type { CourseRepository } from '../../domain/CourseRepository'
-import type { CourseStructure, InsertionPlacement } from '../../domain/CourseStructure'
+import type { CourseStructure, InsertionPlacement, VersionUpdateResult } from '../../domain/CourseStructure'
 import {
   courseFromDetail,
   courseFromImport,
   courseFromSummary,
   toCourseStructure,
   toPositionsHttpDto,
+  toVersionUpdateResult,
   type CoursDetailHttpDto,
   type CoursImporteHttpDto,
   type CoursResumeHttpDto,
+  type NouvelleVersionHttpDto,
   type QuizResumeHttpDto,
 } from './CourseHttpDto'
 
@@ -54,6 +56,18 @@ export class HttpCourseRepository implements CourseRepository {
     return withAppErrors(() =>
       requestVoid(`/cours/${courseId}/structure`, { method: 'PUT', json: toPositionsHttpDto(placements) }),
     )
+  }
+
+  updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult> {
+    return withAppErrors(async () => {
+      const form = new FormData()
+      form.append('fichier', fichier)
+      const [dto, quizzes] = await Promise.all([
+        requestJson<NouvelleVersionHttpDto>(`/cours/${courseId}/versions`, { method: 'POST', body: form }),
+        requestJson<QuizResumeHttpDto[]>(`/cours/${courseId}/quiz`).catch(() => []),
+      ])
+      return toVersionUpdateResult(dto, quizzes)
+    })
   }
 
   deleteCourse(courseId: string): Promise<void> {

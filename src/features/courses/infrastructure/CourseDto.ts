@@ -43,6 +43,20 @@ export interface StructurePositionsDto {
   positions: { id: string; after_page: number; ordre: number }[]
 }
 
+/** Alerte de déplacement d'insertion lors d'une mise à jour de version (QM-16). */
+export interface AlerteVersionDto {
+  id_insertion: string
+  type: 'QUIZ' | 'LEADERBOARD'
+  titre: string
+  apres_page_avant: number
+  apres_page: number
+}
+
+/** POST /api/cours/{id}/versions → 200/201 (QM-16). */
+export interface NouvelleVersionDto extends StructureCoursDto {
+  alertes: AlerteVersionDto[]
+}
+
 /** Corps d'erreur JSON supposé (401, 403, 404, 409, 422). */
 export interface ErreurApiDto {
   code: string
