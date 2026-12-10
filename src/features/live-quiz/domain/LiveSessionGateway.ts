@@ -24,6 +24,8 @@ export interface LiveSessionGateway {
   getQuestions(quizId: string): Promise<QuizOutlineQuestion[]>
   /** Quitte la salle d'attente (au moins un étudiant doit l'avoir rejointe). */
   start(sessionId: string): Promise<LiveSession>
+  /** QM-15 : annule la séance depuis la salle d'attente (`POST /sessions/{id}/annuler`). */
+  cancel(sessionId: string): Promise<LiveSession>
   /** QM-19 : démarre la question (`question:debut`, chrono serveur). */
   startQuestion(sessionId: string, questionId: string): Promise<LiveSession>
   /** QM-19 : « Clore maintenant » (`question:fin`, `classement:maj`). */

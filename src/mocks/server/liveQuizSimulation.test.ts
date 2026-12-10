@@ -62,6 +62,17 @@ describe('simulation de séance (mock QM-19)', () => {
     expect(simulation.start(id).etat).toBe('EN_COURS')
   })
 
+  it('annulation (QM-15) : possible en salle d’attente seulement', async () => {
+    const waiting = setup()
+    expect(waiting.simulation.cancel(waiting.id).etat).toBe('ANNULEE')
+    expect(await status(() => waiting.simulation.start(waiting.id))).toBe(409)
+
+    const started = setup()
+    started.clock.advance(10_000)
+    started.simulation.start(started.id)
+    expect(await status(() => started.simulation.cancel(started.id))).toBe(409)
+  })
+
   it('questions dans l’ordre, pas de relance (RP-10), chrono serveur puis correction (RP-06)', async () => {
     const { clock, simulation, id, teacher } = setup()
     clock.advance(10_000)

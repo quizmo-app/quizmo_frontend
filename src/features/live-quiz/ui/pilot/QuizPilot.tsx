@@ -7,6 +7,7 @@ import { useQuizPilot } from '../../application/useQuizPilot'
 import { elapsedRatio, secondsLeft } from '../../domain/countdown'
 import type { LiveSessionGateway } from '../../domain/LiveSessionGateway'
 import { ChoiceGrid, Countdown, Distribution, Podium, RankingList } from '../LiveParts'
+import { JoinQrCode } from './JoinQrCode'
 import { useNow } from '../useNow'
 
 /**
@@ -39,6 +40,10 @@ export function QuizPilot({
     if (await pilot.closeQuiz()) onClosed()
   }
 
+  const cancel = async () => {
+    if (await pilot.cancelQuiz()) onClosed()
+  }
+
   let body: ReactNode = null
   let step = 'Quiz'
   switch (state.phase) {
@@ -61,14 +66,15 @@ export function QuizPilot({
 
     case 'waiting': {
       step = 'Salle d’attente'
-      const joinUrl = `${globalThis.location?.host ?? ''}${state.session.joinPath}`
+      const joinUrl = new URL(state.session.joinPath, globalThis.location?.origin ?? 'http://localhost').href
       body = (
         <>
           <p className="typo-h2 text-ink-muted">Pour rejoindre le quiz, saisissez le code</p>
           <p className="mt-(--space-3) typo-display-xl tracking-[0.2em] text-ink" aria-label={`Code ${state.session.code.split('').join(' ')}`}>
             {state.session.code}
           </p>
-          <p className="mt-(--space-2) typo-body text-ink-muted">ou ouvrez {joinUrl}</p>
+          <p className="mt-(--space-2) typo-body text-ink-muted">ou scannez le QR code</p>
+          <JoinQrCode url={joinUrl} code={state.session.code} />
           <p className="mt-(--space-6) typo-h2 text-ink" role="status">
             {state.session.participantCount} étudiant{state.session.participantCount > 1 ? 's' : ''} connecté
             {state.session.participantCount > 1 ? 's' : ''}
@@ -83,8 +89,8 @@ export function QuizPilot({
             >
               {busy === 'start' ? 'Démarrage…' : 'Démarrer le quiz'}
             </Button>
-            <Button size="lg" variant="secondary" disabled={busy !== null} onClick={close}>
-              Annuler le quiz
+            <Button size="lg" variant="secondary" disabled={busy !== null} onClick={() => void cancel()}>
+              {busy === 'cancel' ? 'Annulation…' : 'Annuler le quiz'}
             </Button>
           </div>
         </>

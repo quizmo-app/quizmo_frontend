@@ -6,7 +6,7 @@ import { initialPilotState, pilotReducer } from '../domain/pilotMachine'
 
 const WAITING_ROOM_POLL_MS = 2000
 
-type Busy = null | 'start' | 'start-question' | 'close-question' | 'finish' | 'close-quiz'
+type Busy = null | 'start' | 'start-question' | 'close-question' | 'finish' | 'close-quiz' | 'cancel'
 
 /**
  * QM-19 : pilotage du quiz par l'enseignant, depuis la présentation. Ouvre (ou reprend) la séance,
@@ -115,6 +115,25 @@ export function useQuizPilot(
     closeQuestion: (questionId: string) =>
       sessionId && act('close-question', () => gateway.closeQuestion(sessionId, questionId)),
     finish: () => sessionId && act('finish', () => gateway.finish(sessionId)),
+    /**
+     * QM-15 : depuis la salle d'attente, annule la séance puis clôture le quiz pour rendre la main
+     * à la présentation. Renvoie `false` si le serveur refuse (le message s'affiche).
+     */
+    cancelQuiz: async (): Promise<boolean> => {
+      if (!sessionId) return true
+      setBusy('cancel')
+      setActionError(null)
+      try {
+        await gateway.cancel(sessionId)
+        await gateway.closeQuiz(courseId, sessionId)
+        return true
+      } catch (error) {
+        setActionError(AppError.from(error))
+        return false
+      } finally {
+        setBusy(null)
+      }
+    },
     /** Clôture le quiz (résultats conservés) et rend la main à la présentation. */
     closeQuiz: async (): Promise<boolean> => {
       if (!sessionId) return true

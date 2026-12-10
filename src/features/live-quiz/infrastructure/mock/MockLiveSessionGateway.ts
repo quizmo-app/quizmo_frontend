@@ -34,6 +34,10 @@ export class MockLiveSessionGateway implements LiveSessionGateway {
     return this.call(() => this.simulation.start(sessionId))
   }
 
+  cancel(sessionId: string): Promise<LiveSession> {
+    return this.call(() => this.simulation.cancel(sessionId))
+  }
+
   startQuestion(sessionId: string, questionId: string): Promise<LiveSession> {
     return this.call(() => this.simulation.startQuestion(sessionId, questionId))
   }

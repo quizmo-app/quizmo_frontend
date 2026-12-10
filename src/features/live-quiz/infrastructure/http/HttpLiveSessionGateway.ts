@@ -48,6 +48,10 @@ export class HttpLiveSessionGateway implements LiveSessionGateway {
     return this.post(`/sessions/${sessionId}/demarrer`)
   }
 
+  cancel(sessionId: string): Promise<LiveSession> {
+    return this.post(`/sessions/${sessionId}/annuler`)
+  }
+
   startQuestion(sessionId: string, questionId: string): Promise<LiveSession> {
     return this.post(`/sessions/${sessionId}/questions/${questionId}/demarrer`)
   }

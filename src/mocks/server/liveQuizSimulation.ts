@@ -106,6 +106,15 @@ export class LiveQuizSimulation {
     return this.describe(session)
   }
 
+  /** QM-15 : annulation depuis la salle d'attente ; une fois le quiz démarré, il faut le clôturer. */
+  cancel(sessionId: string): SessionQuizHttpDto {
+    const session = this.session(sessionId)
+    if (session.state !== 'SALLE_ATTENTE') throw refused('Ce quiz a déjà démarré : clôturez-le au lieu de l’annuler.')
+    session.state = 'ANNULEE'
+    this.stopTimers(session)
+    return this.describe(session)
+  }
+
   startQuestion(sessionId: string, questionId: string): SessionQuizHttpDto {
     const session = this.session(sessionId)
     if (session.state !== 'EN_COURS') throw refused('Le quiz n’est pas en cours : démarrez-le depuis la salle d’attente.')
