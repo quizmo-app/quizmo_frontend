@@ -1,4 +1,7 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
+import { useQuizDeletion } from '@/features/quiz/application/useQuizDeletion'
+import { DeleteQuizDialog } from '@/features/quiz/ui/DeleteQuizDialog'
 import { useBlocker, useNavigate, useParams } from 'react-router'
 import { paths, type FlashState } from '@/shared/routing/paths'
 import { useFlash } from '@/shared/routing/useFlash'
@@ -22,17 +25,22 @@ import { PageThumbnail } from './PageThumbnail'
 /**
  * EF-03 → EF-06 — Éditeur de cours : miniatures des pages de la version active,
  * emplacements des quiz et classements, enregistrement de la structure.
+ * CU1.7 : chaque quiz s'y modifie (page dédiée), s'y déplace ou s'y supprime (après confirmation).
  */
 export function CourseEditorPage({
   repository,
+  quizRepository,
   thumbnails,
 }: {
   repository: CourseRepository
+  quizRepository: QuizRepository
   thumbnails: PageThumbnailRenderer
 }) {
   const { courseId = '' } = useParams()
   const editor = useCourseEditor(repository, courseId)
   const deletion = useCourseDeletion(repository)
+  const quizDeletion = useQuizDeletion(quizRepository)
+  const [deletedQuizTitle, setDeletedQuizTitle] = useState<string | null>(null)
   const navigate = useNavigate()
   const flash = useFlash()
 
@@ -42,6 +50,14 @@ export function CourseEditorPage({
     ({ currentLocation, nextLocation }) =>
       editor.dirty && !leavingAfterDeletion.current && currentLocation.pathname !== nextLocation.pathname,
   )
+
+  // 401 à la suppression d'un quiz : redirection vers la connexion (R17-07), qui ramène ici ensuite.
+  const quizDeletionError = quizDeletion.error
+  useEffect(() => {
+    if (quizDeletionError?.code !== 'UNAUTHENTICATED') return
+    leavingAfterDeletion.current = true
+    navigate(paths.login(paths.courseEditor(courseId)))
+  }, [quizDeletionError, navigate, courseId])
 
   const { state, structure } = editor
 
@@ -102,8 +118,26 @@ export function CourseEditorPage({
         canShiftForward={editor.canShift(insertion.id, 1)}
         onShift={(direction) => editor.shift(insertion.id, direction)}
         onMove={(afterPage) => editor.moveTo(insertion.id, afterPage)}
+        onEdit={insertion.quizId ? () => navigate(paths.editQuiz(courseId, insertion.quizId!)) : undefined}
+        onDelete={
+          insertion.quizId
+            ? () => {
+                setDeletedQuizTitle(null)
+                quizDeletion.request({ quizId: insertion.quizId!, title: insertion.title })
+              }
+            : undefined
+        }
       />
     ))
+
+  const confirmQuizDeletion = async () => {
+    const deleted = await quizDeletion.confirm()
+    if (deleted) {
+      editor.forgetQuiz(deleted.quizId)
+      setDeletedQuizTitle(deleted.title)
+    }
+  }
+
 
   const confirmDeletion = async () => {
     const deleted = await deletion.confirm()
@@ -163,9 +197,10 @@ export function CourseEditorPage({
 
       <div className="mt-(--space-5) flex flex-col gap-(--space-3)">
         {flash && <Notice tone="success">{flash.message}</Notice>}
+        {deletedQuizTitle && <Notice tone="success">Le quiz « {deletedQuizTitle} » a été supprimé, avec ses questions.</Notice>}
         {editor.lock === 'in-session' && (
           <Notice title="Cours verrouillé pendant la séance">
-            Une présentation de ce cours est en cours. Terminez-la pour déplacer les quiz.
+            Une présentation de ce cours est en cours. Terminez-la pour modifier, déplacer ou supprimer les quiz.
           </Notice>
         )}
         {editor.lock === 'archived' && (
@@ -234,6 +269,14 @@ export function CourseEditorPage({
           </div>
         </div>
       )}
+
+      <DeleteQuizDialog
+        quiz={quizDeletion.pending}
+        deleting={quizDeletion.deleting}
+        error={quizDeletion.error}
+        onCancel={quizDeletion.cancel}
+        onConfirm={confirmQuizDeletion}
+      />
 
       <DeleteCourseDialog
         course={deletion.pending}

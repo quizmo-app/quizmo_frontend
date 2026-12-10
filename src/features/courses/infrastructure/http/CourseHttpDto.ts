@@ -123,6 +123,7 @@ function toInsertion(dto: InsertionCoursHttpDto, questionCounts: Map<number, num
     id: String(dto.idInsertion),
     kind: dto.type === 'QUIZ' ? 'quiz' : 'leaderboard',
     title: dto.titre,
+    quizId: dto.idQuiz != null ? String(dto.idQuiz) : undefined,
     questionCount: dto.idQuiz != null ? questionCounts.get(dto.idQuiz) : undefined,
     afterPage: dto.apresPage,
     order: dto.ordre,
