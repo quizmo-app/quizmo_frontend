@@ -18,6 +18,8 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
+        // QM-19 : le direct des séances passe par un WebSocket sous /api/sessions/{id}/ws.
+        ws: true,
       },
     },
   },

@@ -5,6 +5,7 @@ import { PresentationPage } from '@/features/course-presentation/ui/Presentation
 import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
+import { PlayPage } from '@/features/live-quiz/ui/play/PlayPage'
 import { paths } from '@/shared/routing/paths'
 import { createDependencies, type Dependencies } from './di/container'
 import { MockDevPanel } from './MockDevPanel'
@@ -26,6 +27,9 @@ function createAppRouter({
   quizRepository,
   insertionRepository,
   sessionGateway,
+  liveSessionGateway,
+  studentLiveGateway,
+  participantTokens,
   devTools,
 }: Dependencies) {
   return createBrowserRouter([
@@ -55,7 +59,15 @@ function createAppRouter({
       path: '/cours/:courseId/editer',
       element: <CourseEditorPage repository={courseRepository} thumbnails={pageThumbnailRenderer} />,
     },
-    { path: '/cours/:courseId/presenter', element: <PresentationPage repository={presentationRepository} /> },
+    {
+      path: '/cours/:courseId/presenter',
+      element: <PresentationPage repository={presentationRepository} liveGateway={liveSessionGateway} />,
+    },
+    {
+      // Écran étudiant pendant la séance (QM-19), hors de l'espace enseignant.
+      path: '/seance/:sessionId/jouer',
+      element: <PlayPage gateway={studentLiveGateway} tokens={participantTokens} />,
+    },
     { path: '/connexion', element: <LoginPage gateway={sessionGateway} /> },
     { path: '*', element: <Navigate to={paths.dashboard} replace /> },
   ])

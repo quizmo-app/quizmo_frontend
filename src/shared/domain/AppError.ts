@@ -28,6 +28,10 @@ export type AppErrorCode =
   | 'NETWORK' // coupure réseau → état « Interrompue »
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
+  | 'LIVE_SESSION_NOT_FOUND' // 404 (QM-19) : séance ou question introuvable
+  | 'LIVE_FORBIDDEN' // 403 (QM-19) : séance d'un autre enseignant
+  | 'LIVE_NO_PARTICIPANT' // 409 (QM-15) : aucun étudiant dans la salle d'attente
+  | 'LIVE_ACTION_REFUSED' // 409 (QM-19) : transition refusée (question déjà close ou en cours…)
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -78,5 +82,9 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   COURSE_LOCKED: 'Une présentation de ce cours est en cours. Terminez-la pour modifier ou supprimer le cours.',
   INVALID_STRUCTURE:
     'Un quiz est placé hors des pages du cours. Replacez-le entre la première et la dernière page, puis enregistrez.',
+  LIVE_SESSION_NOT_FOUND: 'Cette séance de quiz est introuvable. Clôturez le quiz, puis relancez-le depuis la présentation.',
+  LIVE_FORBIDDEN: 'Cette séance de quiz appartient à un autre enseignant.',
+  LIVE_NO_PARTICIPANT: 'Aucun étudiant n’a rejoint le quiz. Attendez qu’au moins un étudiant saisisse le code.',
+  LIVE_ACTION_REFUSED: 'Cette action n’est plus possible : l’état de la question a changé. Rechargez l’écran du quiz.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }
