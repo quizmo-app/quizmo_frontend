@@ -1,5 +1,5 @@
 import type { Course } from './Course'
-import type { CourseStructure, InsertionPlacement } from './CourseStructure'
+import type { CourseStructure, InsertionPlacement, VersionUpdateResult } from './CourseStructure'
 
 /** Port (interface) : implémenté par l'infrastructure (mock aujourd'hui, HTTP demain). */
 export interface CourseRepository {
@@ -15,6 +15,9 @@ export interface CourseRepository {
 
   /** EF-06 — PUT /api/v1/courses/{id}/structure : enregistre les positions des quiz. */
   saveStructure(courseId: string, placements: InsertionPlacement[]): Promise<void>
+
+  /** QM-16 — POST /api/cours/{id}/versions : importe une nouvelle version du PDF. */
+  updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult>
 
   /** EF-07 — DELETE /api/v1/courses/{id} : supprime cours, PDF et résultats associés (RGPD). */
   deleteCourse(courseId: string): Promise<void>

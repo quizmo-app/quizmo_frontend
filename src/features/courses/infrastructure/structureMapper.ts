@@ -2,9 +2,11 @@ import type {
   CourseStructure,
   Insertion,
   InsertionPlacement,
+  VersionUpdateResult,
 } from '../domain/CourseStructure'
 import type {
   InsertionDto,
+  NouvelleVersionDto,
   StructureCoursDto,
   StructurePositionsDto,
 } from './CourseDto'
@@ -36,4 +38,17 @@ export function toCourseStructure(dto: StructureCoursDto): CourseStructure {
 
 export function toPositionsDto(placements: InsertionPlacement[]): StructurePositionsDto {
   return { positions: placements.map((p) => ({ id: p.id, after_page: p.afterPage, ordre: p.order })) }
+}
+
+export function toVersionUpdateResult(dto: NouvelleVersionDto): VersionUpdateResult {
+  return {
+    structure: toCourseStructure(dto),
+    alerts: dto.alertes.map((a) => ({
+      insertionId: a.id_insertion,
+      kind: a.type === 'QUIZ' ? 'quiz' : 'leaderboard',
+      title: a.titre,
+      previousAfterPage: a.apres_page_avant,
+      newAfterPage: a.apres_page,
+    })),
+  }
 }

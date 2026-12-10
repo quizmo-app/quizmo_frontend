@@ -8,7 +8,7 @@ export function validateTitle(titre: string): AppErrorCode | null {
 }
 
 export function validateFile(fichier: File | null): AppErrorCode | null {
-  if (!fichier) return 'INVALID_FORMAT'
+  if (!fichier || fichier.size === 0) return 'INVALID_FORMAT'
   const estPdf = fichier.type === 'application/pdf' || fichier.name.toLowerCase().endsWith('.pdf')
   if (!estPdf) return 'INVALID_FORMAT'
   if (fichier.size > MAX_FILE_SIZE) return 'FILE_TOO_LARGE'

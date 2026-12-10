@@ -29,6 +29,9 @@ export type AppErrorCode =
   | 'COURSE_LOCKED' // 409 : présentation en cours, cours verrouillé (QM-17)
   | 'INVALID_STRUCTURE' // 422 : position de quiz hors des pages
   | 'QUESTION_NOT_CLOSED' // 409 (QM-21) : question encore en cours, résultats non disponibles
+  | 'QUIZ_IN_SESSION' // 409 (QM-24) : séance de ce quiz en cours, barème figé
+  | 'QUESTIONS_WITHOUT_CORRECT_ANSWER' // 422 (QM-24) : passage en Noté sans bonne réponse
+  | 'POINTS_INVALID' // 400 (QM-24) : points hors bornes (0..2000) ou non entiers
   | 'IMAGE_TOO_LARGE' // 413 (QM-26) : image de plus de 5 Mo
   | 'IMAGE_FORMAT_REFUSED' // 415 (QM-26) : format d'image non accepté
   | 'IMAGE_UNREADABLE' // 415 (QM-26) : image abîmée ou incomplète
@@ -122,5 +125,9 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   NOT_A_PARTICIPANT: "Vous n'avez pas participé à cette séance : son classement est réservé à ses participants.",
   SESSION_NOT_FOUND: 'Cette séance est introuvable. Vérifiez le lien ou demandez le code à votre enseignant.',
   QUESTION_NOT_CLOSED: 'La question est encore en cours. Clôturez-la pour consulter ses résultats.',
+  QUIZ_IN_SESSION: 'Une séance de ce quiz est en cours. Terminez-la pour modifier le barème.',
+  QUESTIONS_WITHOUT_CORRECT_ANSWER:
+    'Certaines questions n’ont pas de bonne réponse. Ajoutez une bonne réponse avant de passer ce quiz en mode Noté.',
+  POINTS_INVALID: 'Les points doivent être un nombre entier compris entre 0 et 2000.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }

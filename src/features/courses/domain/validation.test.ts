@@ -17,8 +17,9 @@ describe('validateTitle', () => {
 })
 
 describe('validateFile', () => {
-  it('refuse l’absence de fichier', () => {
+  it('refuse l’absence de fichier ou un fichier vide', () => {
     expect(validateFile(null)).toBe('INVALID_FORMAT')
+    expect(validateFile(pdfFile(0))).toBe('INVALID_FORMAT')
   })
 
   it('refuse un fichier qui n’est pas un PDF', () => {

@@ -11,10 +11,16 @@ import {
   withoutQuiz,
   type CourseStructure,
   type Insertion,
+  type VersionUpdateAlert,
 } from '../domain/CourseStructure'
-import { saveStructure } from '../domain/useCases'
+import { saveStructure, updateCourseVersion } from '../domain/useCases'
 
 type SaveState = { status: 'idle' } | { status: 'saving' } | { status: 'saved' } | { status: 'error'; error: AppError }
+type VersionUpdateState =
+  | { status: 'idle' }
+  | { status: 'uploading' }
+  | { status: 'updated'; version: number; pageCount: number; alerts: VersionUpdateAlert[] }
+  | { status: 'error'; error: AppError }
 
 /**
  * Orchestration de l'éditeur de cours (EF-03, EF-06) :
@@ -25,6 +31,7 @@ export function useCourseEditor(repository: CourseRepository, courseId: string) 
   /** Positions de travail (non enregistrées). */
   const [draft, setDraft] = useState<Insertion[]>([])
   const [save, setSave] = useState<SaveState>({ status: 'idle' })
+  const [versionUpdate, setVersionUpdate] = useState<VersionUpdateState>({ status: 'idle' })
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
@@ -95,6 +102,35 @@ export function useCourseEditor(repository: CourseRepository, courseId: string) 
     }
   }, [repository, structure, draft])
 
+  /** QM-16 : importer une nouvelle version du PDF et reporter les insertions. */
+  const updateVersion = useCallback(
+    async (fichier: File | null): Promise<boolean> => {
+      if (!structure) return false
+      setVersionUpdate({ status: 'uploading' })
+      try {
+        const result = await updateCourseVersion(repository, structure, fichier)
+        setState({ status: 'success', data: result.structure })
+        setDraft(result.structure.insertions)
+        setSave({ status: 'idle' })
+        setVersionUpdate({
+          status: 'updated',
+          version: result.structure.version,
+          pageCount: result.structure.pageCount,
+          alerts: result.alerts,
+        })
+        return true
+      } catch (error) {
+        setVersionUpdate({ status: 'error', error: AppError.from(error) })
+        return false
+      }
+    },
+    [repository, structure],
+  )
+
+  const clearVersionUpdateError = useCallback(() => {
+    setVersionUpdate((current) => (current.status === 'error' ? { status: 'idle' } : current))
+  }, [])
+
   return {
     state,
     structure,
@@ -103,6 +139,9 @@ export function useCourseEditor(repository: CourseRepository, courseId: string) 
     lock,
     save,
     saveDraft,
+    versionUpdate,
+    updateVersion,
+    clearVersionUpdateError,
     ...actions,
   }
 }

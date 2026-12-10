@@ -6,6 +6,7 @@ import { CourseDetailPage } from '@/features/courses/ui/CourseDetailPage'
 import { DashboardPage } from '@/features/courses/ui/DashboardPage'
 import { CourseEditorPage } from '@/features/courses/ui/editor/CourseEditorPage'
 import { QuestionResultsPage } from '@/features/question-results/ui/QuestionResultsPage'
+import { QuizBaremePage } from '@/features/quiz/ui/QuizBaremePage'
 import { PlayPage } from '@/features/live-quiz/ui/play/PlayPage'
 import { LeaderboardPage } from '@/features/leaderboard/ui/LeaderboardPage'
 import { EditQuizPage } from '@/features/quiz/ui/edit/EditQuizPage'
@@ -101,6 +102,7 @@ function createAppRouter({
       path: '/seances/:sessionId/questions/:questionId/resultats',
       element: <QuestionResultsPage repository={questionResultsRepository} />,
     },
+    { path: '/quiz/:quizId/bareme', element: <QuizBaremePage repository={quizRepository} /> },
     { path: '/connexion', element: <LoginPage gateway={sessionGateway} /> },
     { path: '*', element: <Navigate to={paths.dashboard} replace /> },
   ])

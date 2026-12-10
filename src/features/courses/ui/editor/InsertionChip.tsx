@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { Link } from 'react-router'
+import { paths } from '@/shared/routing/paths'
 import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 import { FIRST_POSITION, type Insertion } from '../../domain/CourseStructure'
@@ -44,8 +46,16 @@ export function InsertionChip({
     <li
       className="rounded-sm border-2 border-brand bg-surface-200 p-(--space-3)"
     >
-      <div className="flex flex-wrap items-center gap-(--space-2)">
+      <div className="flex flex-wrap items-center justify-between gap-(--space-2)">
         <Badge tone={isQuiz ? 'brand' : 'neutral'}>{isQuiz ? 'Quiz' : 'Classement'}</Badge>
+        {isQuiz && insertion.quizId && (
+          <Link
+            to={paths.quizBareme(insertion.quizId)}
+            className="typo-body-small font-semibold text-brand underline underline-offset-2 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            Barème
+          </Link>
+        )}
       </div>
       <p className="mt-(--space-2) typo-body font-bold text-ink">{insertion.title}</p>
       {isQuiz && insertion.questionCount !== undefined && (

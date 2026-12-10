@@ -6,7 +6,9 @@ import {
   toPlacements,
   type CourseStructure,
   type Insertion,
+  type VersionUpdateResult,
 } from './CourseStructure'
+import { validateFile } from './validation'
 
 /** EF-06 : enregistrer la structure cours + quiz. */
 export async function saveStructure(
@@ -17,6 +19,18 @@ export async function saveStructure(
   assertEditable(structure)
   if (findMisplacedInsertions(insertions, structure.pageCount).length > 0) throw new AppError('INVALID_STRUCTURE')
   await repository.saveStructure(structure.courseId, toPlacements(insertions))
+}
+
+/** QM-16 : importer une nouvelle version du PDF du cours. */
+export async function updateCourseVersion(
+  repository: CourseRepository,
+  structure: CourseStructure,
+  fichier: File | null,
+): Promise<VersionUpdateResult> {
+  assertEditable(structure)
+  const fileError = validateFile(fichier)
+  if (fileError || !fichier) throw new AppError(fileError ?? 'INVALID_FORMAT')
+  return repository.updateVersion(structure.courseId, fichier)
 }
 
 /** EF-07 : supprimer le cours (après confirmation explicite de l'enseignant). */
