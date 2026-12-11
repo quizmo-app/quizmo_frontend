@@ -51,6 +51,10 @@ export type AppErrorCode =
   | 'DUPLICATE_FORBIDDEN' // 403 (QM-30) : quiz source ou cours cible d'un autre enseignant
   | 'TARGET_COURSE_NOT_FOUND' // 404 (QM-30) : cours cible introuvable
   | 'TARGET_COURSE_LOCKED' // 409 (QM-30) : cours cible en séance
+  | 'VERSION_ALREADY_CURRENT' // 409 (QM-29) : restauration de la version déjà active
+  | 'VERSION_NOT_FOUND' // 404 (QM-29) : version introuvable ou d'un autre cours
+  | 'VERSION_HISTORY_UNAVAILABLE' // 405 (QM-29) : historique non encore exposé par le serveur
+  | 'INVALID_VERSION_ID' // 400/422 (QM-29) : identifiant de version mal formé
   | 'UNKNOWN'
 
 export class AppError extends Error {
@@ -129,5 +133,9 @@ export const defaultMessages: Record<AppErrorCode, string> = {
   QUESTIONS_WITHOUT_CORRECT_ANSWER:
     'Certaines questions n’ont pas de bonne réponse. Ajoutez une bonne réponse avant de passer ce quiz en mode Noté.',
   POINTS_INVALID: 'Les points doivent être un nombre entier compris entre 0 et 2000.',
+  VERSION_ALREADY_CURRENT: 'Cette version est déjà active.',
+  VERSION_NOT_FOUND: 'Cette version est introuvable ou n’appartient pas à ce cours. Rechargez l’historique des versions.',
+  VERSION_HISTORY_UNAVAILABLE: 'L’historique des versions n’est pas encore disponible sur le serveur.',
+  INVALID_VERSION_ID: 'Identifiant de version invalide. Rechargez l’historique des versions puis réessayez.',
   UNKNOWN: 'Le serveur ne répond pas comme prévu. Réessayez dans quelques instants.',
 }

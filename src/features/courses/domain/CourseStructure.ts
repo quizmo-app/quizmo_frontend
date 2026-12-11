@@ -1,3 +1,5 @@
+import type { VersionOrigin } from './CourseVersion'
+
 /**
  * Structure d'un cours dans l'éditeur (EF-03) : pages de la version active
  * et emplacements des quiz / classements, chacun placé « après la page n ».
@@ -5,8 +7,14 @@
 export interface CourseStructure {
   courseId: string
   title: string
+  /** Identifiant technique de la version active. */
+  versionId?: string
   /** Numéro de la version active (v_k). */
   version: number
+  /** Origine de la version active (QM-29). */
+  origin?: VersionOrigin
+  /** Identifiant de la version source en cas de restauration (QM-29). */
+  sourceVersionId?: string | null
   pageCount: number
   insertions: Insertion[]
   /** Une présentation est en cours : le cours est verrouillé (diagramme d'états). */

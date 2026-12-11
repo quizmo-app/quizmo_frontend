@@ -19,6 +19,7 @@
  */
 import type { Course } from '../../domain/Course'
 import type { CourseStructure, Insertion, InsertionPlacement, VersionUpdateAlert, VersionUpdateResult } from '../../domain/CourseStructure'
+import type { CourseVersion, VersionOrigin } from '../../domain/CourseVersion'
 
 /** GET /api/cours → 200 : une ligne du tableau de bord. */
 export interface CoursResumeHttpDto {
@@ -40,14 +41,28 @@ export interface InsertionCoursHttpDto {
   ordre: number
 }
 
-/** GET /api/cours/{id} et PUT /api/cours/{id}/structure → 200. */
+/** GET /api/cours/{id}, PUT /api/cours/{id}/structure et POST /api/cours/{id}/versions/{idVersion}/restore → 200. */
 export interface CoursDetailHttpDto {
   idCours: number
   titre: string
   version: number
   idVersion: number
   nbPages: number
+  origine?: VersionOrigin
+  idVersionSource?: number | null
   insertions: InsertionCoursHttpDto[]
+}
+
+/** Une version dans GET /api/cours/{id}/versions → 200 (QM-29). */
+export interface VersionCoursHttpDto {
+  idVersion: number
+  version: number
+  nbPages: number
+  estCourante: boolean
+  origine?: VersionOrigin
+  idVersionSource?: number | null
+  nbQuiz?: number
+  dateCreation?: string
 }
 
 /** POST /api/cours (multipart `titre`, `fichier`) → 201. */
@@ -135,11 +150,27 @@ export function toCourseStructure(dto: CoursDetailHttpDto, quizzes: QuizResumeHt
   return {
     courseId: String(dto.idCours),
     title: dto.titre,
+    versionId: String(dto.idVersion),
     version: dto.version,
+    origin: dto.origine,
+    sourceVersionId: dto.idVersionSource != null ? String(dto.idVersionSource) : null,
     pageCount: dto.nbPages,
     locked: false,
     archived: false,
     insertions: dto.insertions.map((i) => toInsertion(i, questionCounts)),
+  }
+}
+
+export function toCourseVersion(dto: VersionCoursHttpDto): CourseVersion {
+  return {
+    id: String(dto.idVersion),
+    versionNumber: dto.version,
+    pageCount: dto.nbPages,
+    isCurrent: dto.estCourante,
+    origin: dto.origine ?? 'IMPORT',
+    sourceVersionId: dto.idVersionSource != null ? String(dto.idVersionSource) : null,
+    quizCount: dto.nbQuiz,
+    createdAt: dto.dateCreation ? new Date(dto.dateCreation) : undefined,
   }
 }
 

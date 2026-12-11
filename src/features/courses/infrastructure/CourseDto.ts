@@ -30,7 +30,10 @@ export interface InsertionDto {
 export interface StructureCoursDto {
   cours_id: string
   titre: string
+  id_version?: string
   version: number
+  origine?: 'IMPORT' | 'RESTAURATION'
+  id_version_source?: string | null
   page_count: number
   /** Présentation en cours : modification et suppression refusées (409 COURS_VERROUILLE). */
   verrouille: boolean
@@ -55,6 +58,18 @@ export interface AlerteVersionDto {
 /** POST /api/cours/{id}/versions → 200/201 (QM-16). */
 export interface NouvelleVersionDto extends StructureCoursDto {
   alertes: AlerteVersionDto[]
+}
+
+/** Une version conservée dans l'historique du cours (QM-29). */
+export interface VersionCoursDto {
+  id: string
+  numero: number
+  nb_pages: number
+  est_courante: boolean
+  origine: 'IMPORT' | 'RESTAURATION'
+  id_version_source: string | null
+  nb_quiz?: number
+  date_creation?: string
 }
 
 /** Corps d'erreur JSON supposé (401, 403, 404, 409, 422). */

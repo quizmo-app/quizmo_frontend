@@ -8,6 +8,7 @@ import {
   type Insertion,
   type VersionUpdateResult,
 } from './CourseStructure'
+import type { CourseVersion } from './CourseVersion'
 import { validateFile } from './validation'
 
 /** EF-06 : enregistrer la structure cours + quiz. */
@@ -31,6 +32,17 @@ export async function updateCourseVersion(
   const fileError = validateFile(fichier)
   if (fileError || !fichier) throw new AppError(fileError ?? 'INVALID_FORMAT')
   return repository.updateVersion(structure.courseId, fichier)
+}
+
+/** QM-29 : restaurer une ancienne version du cours comme nouvelle version courante. */
+export async function restoreCourseVersion(
+  repository: CourseRepository,
+  structure: CourseStructure,
+  target: Pick<CourseVersion, 'id' | 'isCurrent'>,
+): Promise<CourseStructure> {
+  assertEditable(structure)
+  if (target.isCurrent) throw new AppError('VERSION_ALREADY_CURRENT')
+  return repository.restoreVersion(structure.courseId, target.id)
 }
 
 /** EF-07 : supprimer le cours (après confirmation explicite de l'enseignant). */

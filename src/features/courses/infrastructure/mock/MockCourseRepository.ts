@@ -7,9 +7,12 @@ import type {
   InsertionPlacement,
   VersionUpdateResult,
 } from '../../domain/CourseStructure'
+import { sortVersionsDescending, type CourseVersion } from '../../domain/CourseVersion'
 import { toCourse } from '../courseMapper'
+import { withVersionRestoreErrors } from '../courseVersionErrors'
 import {
   toCourseStructure,
+  toCourseVersion,
   toPositionsDto,
   toVersionUpdateResult,
 } from '../structureMapper'
@@ -48,6 +51,14 @@ export class MockCourseRepository implements CourseRepository {
 
   updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult> {
     return withAppErrors(async () => toVersionUpdateResult(await this.server.updateVersion(courseId, fichier)))
+  }
+
+  listVersions(courseId: string): Promise<CourseVersion[]> {
+    return withAppErrors(async () => sortVersionsDescending((await this.server.listVersions(courseId)).map(toCourseVersion)))
+  }
+
+  restoreVersion(courseId: string, versionId: string): Promise<CourseStructure> {
+    return withVersionRestoreErrors(async () => toCourseStructure(await this.server.restoreVersion(courseId, versionId)))
   }
 
   deleteCourse(courseId: string): Promise<void> {

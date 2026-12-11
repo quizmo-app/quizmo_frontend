@@ -5,7 +5,9 @@ import type {
   NouvelleVersionDto,
   StructureCoursDto,
   StructurePositionsDto,
+  VersionCoursDto,
 } from '@/features/courses/infrastructure/CourseDto'
+import { MAX_KEPT_VERSIONS } from '@/features/courses/domain/CourseVersion'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
 import type { QuestionResults } from '@/features/question-results/domain/QuestionResults'
 import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
@@ -26,7 +28,9 @@ import {
   DEMO_TEACHER,
   presentationFixtures,
   type MockCourse,
+  type MockInsertion,
   type MockPresentation,
+  type MockVersion,
 } from './fixtures'
 import { MAX_IMAGE_BYTES } from '@/features/quiz/domain/QuestionImage'
 import { sniffImage } from './imageSignature'
@@ -742,11 +746,18 @@ export class MockServer {
 
     const pageCount = Math.max(1, Math.round(fichier.size / (80 * 1024)))
     const nextNumber = Math.max(0, ...course.versions.map((v) => v.numero)) + 1
+    const snapshot = structuredClone(course.insertions)
     course.versions = [
-      ...course.versions.map((v) => ({ ...v, estCourante: false })),
+      ...course.versions.map((v) =>
+        v.estCourante ? { ...v, estCourante: false, insertions: snapshot } : { ...v, estCourante: false },
+      ),
       {
+        id: `${course.id}-v${nextNumber}`,
         numero: nextNumber,
         estCourante: true,
+        origine: 'IMPORT',
+        idVersionSource: null,
+        dateCreation: new Date().toISOString(),
         pages: Array.from({ length: pageCount }, () => ({ titre: '', points: [] })),
       },
     ]
@@ -770,6 +781,84 @@ export class MockServer {
       ...this.toStructureDto(course),
       alertes,
     }
+  }
+
+  // ───────────────────────────── QM-29 : GET /api/cours/{id}/versions ─────────────────────────────
+
+  async listVersions(courseId: string): Promise<VersionCoursDto[]> {
+    await this.simulateNetwork()
+    const course = this.ownedCourse(courseId)
+    return course.versions.map((v) => {
+      const insertions = v.estCourante ? course.insertions : (v.insertions ?? [])
+      return {
+        id: versionIdOf(course, v),
+        numero: v.numero,
+        nb_pages: v.pages.length,
+        est_courante: v.estCourante,
+        origine: v.origine ?? 'IMPORT',
+        id_version_source: v.idVersionSource ?? null,
+        nb_quiz: insertions.filter((i) => i.type === 'QUIZ').length,
+        date_creation: v.dateCreation,
+      }
+    })
+  }
+
+  // ───────────────────────────── QM-29 : POST /api/cours/{id}/versions/{idVersion}/restore ─────────────────────────────
+
+  async restoreVersion(courseId: string, versionId: string): Promise<StructureCoursDto> {
+    await this.simulateNetwork()
+    const teacherId = this.requireSession()
+    const course = this.courses.find((c) => c.id === courseId)
+    if (!course) throw new ApiError(404, 'COURS_INTROUVABLE')
+    if (course.ownerId !== teacherId) throw new ApiError(403, 'ACCES_REFUSE')
+    this.assertEditable(course)
+    if (!versionId || versionId.trim().length === 0 || versionId === 'invalide') {
+      throw new ApiError(400, 'VALIDATION')
+    }
+    // Scénario de test RR-11 (panne base pendant la transaction) : échec avant toute écriture (rollback).
+    if (versionId === 'panne') throw new ApiError(503, 'BDD_INDISPONIBLE')
+
+    const source = course.versions.find((v) => versionIdOf(course, v) === versionId)
+    if (!source) throw new ApiError(404, 'VERSION_INTROUVABLE')
+    if (source.estCourante) throw new ApiError(409, 'VERSION_DEJA_COURANTE')
+
+    const activeSnapshot = structuredClone(course.insertions)
+    const sourceInsertions = structuredClone(source.insertions ?? [])
+    const sourcePages = structuredClone(source.pages)
+    const nextNumber = Math.max(0, ...course.versions.map((v) => v.numero)) + 1
+    const sourceId = versionIdOf(course, source)
+
+    const restoredVersion: MockVersion = {
+      id: `${course.id}-v${nextNumber}`,
+      numero: nextNumber,
+      estCourante: true,
+      origine: 'RESTAURATION',
+      idVersionSource: sourceId,
+      dateCreation: new Date().toISOString(),
+      pages: sourcePages,
+      insertions: structuredClone(sourceInsertions),
+    }
+
+    course.versions = [
+      ...course.versions.map((v) =>
+        v.estCourante ? { ...v, estCourante: false, insertions: activeSnapshot } : { ...v, estCourante: false },
+      ),
+      restoredVersion,
+    ]
+
+    if (course.versions.length > MAX_KEPT_VERSIONS) {
+      const oldest = course.versions.reduce((min, v) => (v.numero < min.numero ? v : min))
+      const oldestId = versionIdOf(course, oldest)
+      course.versions = course.versions
+        .filter((v) => v.numero !== oldest.numero)
+        .map((v) => (v.idVersionSource === oldestId ? { ...v, idVersionSource: null } : v))
+    }
+
+    course.insertions = sourceInsertions
+    course.dateMaj = new Date().toISOString()
+    this.persistCourses()
+
+    return this.toStructureDto(course)
   }
 
   // ───────────────────────────── QM-17 : DELETE /api/v1/courses/{id} ─────────────────────────────
@@ -836,11 +925,25 @@ export class MockServer {
   /** Quiz existant (404), d'un cours de l'enseignant connecté (403), avec son contenu. */
   private ownedQuiz(quizId: string): { course: MockCourse; content: MockQuizContent } {
     const teacherId = this.requireSession()
-    const course = this.courses.find((c) => c.insertions.some((i) => i.id === quizId && i.type === 'QUIZ'))
+    const stored = this.quizzes[quizId]
+    const course =
+      (stored ? this.courses.find((c) => c.id === stored.courseId) : undefined) ??
+      this.courses.find(
+        (c) =>
+          c.insertions.some((i) => i.id === quizId && i.type === 'QUIZ') ||
+          c.versions.some((v) => v.insertions?.some((i) => i.id === quizId && i.type === 'QUIZ')),
+      )
     if (!course) throw new ApiError(404, 'QUIZ_INTROUVABLE')
     if (course.ownerId !== teacherId) throw new ApiError(403, 'ACCES_REFUSE')
-    const insertion = course.insertions.find((i) => i.id === quizId)!
-    const content = this.quizzes[quizId] ?? demoQuizContent(course.id, insertion.id, insertion.titre, insertion.nbQuestions ?? 1)
+    const insertion =
+      course.insertions.find((i) => i.id === quizId) ??
+      course.versions.reduce<MockInsertion | undefined>(
+        (found, v) => found ?? v.insertions?.find((i) => i.id === quizId),
+        undefined,
+      )
+    const content =
+      stored ??
+      demoQuizContent(course.id, quizId, insertion?.titre ?? 'Quiz', insertion?.nbQuestions ?? 1)
     return { course, content }
   }
 
@@ -873,7 +976,10 @@ export class MockServer {
     return {
       cours_id: course.id,
       titre: course.titre,
+      id_version: version ? versionIdOf(course, version) : undefined,
       version: version?.numero ?? 0,
+      origine: version?.origine ?? 'IMPORT',
+      id_version_source: version?.idVersionSource ?? null,
       page_count: version?.pages.length ?? 0,
       verrouille: this.isInSession(course.id),
       archive: course.archive,
@@ -999,6 +1105,10 @@ function demoQuizContent(courseId: string, quizId: string, titre: string, count:
 
 function currentVersion(course: MockCourse) {
   return course.versions.find((v) => v.estCourante)
+}
+
+function versionIdOf(course: MockCourse, version: MockVersion): string {
+  return version.id ?? `${course.id}-v${version.numero}`
 }
 
 function slugify(value: string): string {
