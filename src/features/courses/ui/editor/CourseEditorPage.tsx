@@ -15,6 +15,7 @@ import { Notice } from '@/shared/ui/Notice'
 import { TeacherLayout } from '@/shared/ui/TeacherLayout'
 import { useCourseDeletion } from '../../application/useCourseDeletion'
 import { useCourseEditor } from '../../application/useCourseEditor'
+import { useCourseVersionRestore } from '../../application/useCourseVersionRestore'
 import type { CourseRepository, PageThumbnailRenderer } from '../../domain/CourseRepository'
 import { insertionsAfter } from '../../domain/CourseStructure'
 import { BackLink } from '../components/BackLink'
@@ -23,7 +24,9 @@ import { EmptyState } from '../components/EmptyState'
 import { plural } from '../format'
 import { InsertionChip } from './InsertionChip'
 import { PageThumbnail } from './PageThumbnail'
+import { RestoreVersionDialog } from './RestoreVersionDialog'
 import { UpdateCourseVersionForm } from './UpdateCourseVersionForm'
+import { VersionHistoryPanel } from './VersionHistoryPanel'
 
 /**
  * EF-03 → EF-06 — Éditeur de cours : miniatures des pages de la version active,
@@ -44,6 +47,9 @@ export function CourseEditorPage({
   const editor = useCourseEditor(repository, courseId)
   const deletion = useCourseDeletion(repository)
   const [updatingVersion, setUpdatingVersion] = useState(false)
+  const [showVersions, setShowVersions] = useState(false)
+  const [versionRefreshKey, setVersionRefreshKey] = useState(0)
+  const versionRestore = useCourseVersionRestore(repository, courseId, versionRefreshKey)
   const quizDeletion = useQuizDeletion(quizRepository)
   const quizDuplication = useQuizDuplication(quizRepository, async () =>
     (await repository.listMyCourses()).map((course) => ({ courseId: course.id, title: course.title, pageCount: course.pageCount })),
@@ -59,15 +65,22 @@ export function CourseEditorPage({
       editor.dirty && !leavingAfterDeletion.current && currentLocation.pathname !== nextLocation.pathname,
   )
 
-  // 401 à la suppression (R17-07) ou à la duplication (RDUP-12) d'un quiz : redirection vers la connexion,
-  // qui ramène ici ensuite.
+  // 401 à la suppression (R17-07), à la duplication (RDUP-12) ou à la restauration (QM-29 RR-10) :
+  // redirection vers la connexion, qui ramène ici ensuite.
   const quizDeletionError = quizDeletion.error
   const quizDuplicationError = quizDuplication.error
+  const versionRestoreError = versionRestore.restoreError
   useEffect(() => {
-    if (quizDeletionError?.code !== 'UNAUTHENTICATED' && quizDuplicationError?.code !== 'UNAUTHENTICATED') return
+    if (
+      quizDeletionError?.code !== 'UNAUTHENTICATED' &&
+      quizDuplicationError?.code !== 'UNAUTHENTICATED' &&
+      versionRestoreError?.code !== 'UNAUTHENTICATED'
+    ) {
+      return
+    }
     leavingAfterDeletion.current = true
     navigate(paths.login(paths.courseEditor(courseId)))
-  }, [quizDeletionError, quizDuplicationError, navigate, courseId])
+  }, [quizDeletionError, quizDuplicationError, versionRestoreError, navigate, courseId])
 
   const { state, structure } = editor
 
@@ -185,6 +198,13 @@ export function CourseEditorPage({
     navigate(paths.dashboard, { state: navState })
   }
 
+  const confirmVersionRestore = async () => {
+    const restored = await versionRestore.confirm(structure)
+    if (!restored) return
+    editor.applyStructure(restored)
+    setDeletedQuizTitle(null)
+  }
+
   return (
     <TeacherLayout>
       <BackLink />
@@ -194,6 +214,7 @@ export function CourseEditorPage({
           <h1 className="typo-display-lg break-words text-ink">{structure.title}</h1>
           <div className="mt-(--space-3) flex flex-wrap items-center gap-(--space-2)">
             <Badge tone="brand">Version {structure.version}</Badge>
+            {structure.origin === 'RESTAURATION' && <Badge>Restaurée</Badge>}
             <Badge>{plural(structure.pageCount, 'page')}</Badge>
             <Badge>{plural(quizCount, 'quiz', 'quiz')}</Badge>
             <Badge>{plural(leaderboardCount, 'classement')}</Badge>
@@ -219,6 +240,14 @@ export function CourseEditorPage({
             }}
           >
             Mettre à jour le PDF
+          </Button>
+          <Button
+            variant="secondary"
+            aria-expanded={showVersions}
+            aria-controls="historique-versions"
+            onClick={() => setShowVersions((open) => !open)}
+          >
+            Historique des versions
           </Button>
           <Button
             variant="secondary"
@@ -278,6 +307,17 @@ export function CourseEditorPage({
             )}
           </Notice>
         )}
+        {versionRestore.lastRestored && (
+          <Notice
+            tone="success"
+            title={`Version ${versionRestore.lastRestored.version} restaurée depuis la version ${versionRestore.lastRestored.fromVersion}`}
+          >
+            {plural(versionRestore.lastRestored.pageCount, 'page')} et les emplacements de quiz associés sont
+            maintenant actifs.
+            {versionRestore.lastRestored.purgedVersion !== null &&
+              ` La version ${versionRestore.lastRestored.purgedVersion} a été purgée de l’historique ; tous les quiz sont conservés.`}
+          </Notice>
+        )}
       </div>
 
       {updatingVersion && !readOnly && (
@@ -288,13 +328,32 @@ export function CourseEditorPage({
             error={editor.versionUpdate.status === 'error' ? editor.versionUpdate.error : null}
             onSubmit={async (fichier) => {
               const ok = await editor.updateVersion(fichier)
-              if (ok) setUpdatingVersion(false)
+              if (ok) {
+                setUpdatingVersion(false)
+                setVersionRefreshKey((k) => k + 1)
+                versionRestore.clearSuccess()
+              }
               return ok
             }}
             onCancel={() => {
               editor.clearVersionUpdateError()
               setUpdatingVersion(false)
             }}
+          />
+        </div>
+      )}
+
+      {showVersions && (
+        <div className="mt-(--space-5)">
+          <VersionHistoryPanel
+            state={versionRestore.state}
+            versions={versionRestore.versions}
+            canRestoreAny={versionRestore.canRestoreAny}
+            purgedVersion={versionRestore.purgedVersion}
+            readOnly={readOnly}
+            onRequestRestore={versionRestore.request}
+            onReload={versionRestore.reload}
+            onClose={() => setShowVersions(false)}
           />
         </div>
       )}
@@ -376,6 +435,17 @@ export function CourseEditorPage({
         error={deletion.error}
         onCancel={deletion.cancel}
         onConfirm={confirmDeletion}
+      />
+
+      <RestoreVersionDialog
+        version={versionRestore.pending}
+        currentVersion={structure.version}
+        purgedVersion={versionRestore.purgedVersion}
+        hasUnsavedChanges={editor.dirty}
+        restoring={versionRestore.restoring}
+        error={versionRestore.restoreError}
+        onCancel={versionRestore.cancel}
+        onConfirm={confirmVersionRestore}
       />
 
       <Dialog

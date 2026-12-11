@@ -1,5 +1,6 @@
 import type { Course } from './Course'
 import type { CourseStructure, InsertionPlacement, VersionUpdateResult } from './CourseStructure'
+import type { CourseVersion } from './CourseVersion'
 
 /** Port (interface) : implémenté par l'infrastructure (mock aujourd'hui, HTTP demain). */
 export interface CourseRepository {
@@ -18,6 +19,12 @@ export interface CourseRepository {
 
   /** QM-16 — POST /api/cours/{id}/versions : importe une nouvelle version du PDF. */
   updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult>
+
+  /** QM-29 — GET /api/cours/{id}/versions : historique des versions conservées du cours. */
+  listVersions(courseId: string): Promise<CourseVersion[]>
+
+  /** QM-29 — POST /api/cours/{id}/versions/{idVersion}/restore : restaure une ancienne version. */
+  restoreVersion(courseId: string, versionId: string): Promise<CourseStructure>
 
   /** EF-07 — DELETE /api/v1/courses/{id} : supprime cours, PDF et résultats associés (RGPD). */
   deleteCourse(courseId: string): Promise<void>

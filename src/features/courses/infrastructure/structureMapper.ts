@@ -4,11 +4,13 @@ import type {
   InsertionPlacement,
   VersionUpdateResult,
 } from '../domain/CourseStructure'
+import type { CourseVersion } from '../domain/CourseVersion'
 import type {
   InsertionDto,
   NouvelleVersionDto,
   StructureCoursDto,
   StructurePositionsDto,
+  VersionCoursDto,
 } from './CourseDto'
 
 export function toInsertion(dto: InsertionDto): Insertion {
@@ -28,11 +30,27 @@ export function toCourseStructure(dto: StructureCoursDto): CourseStructure {
   return {
     courseId: dto.cours_id,
     title: dto.titre,
+    versionId: dto.id_version,
     version: dto.version,
+    origin: dto.origine,
+    sourceVersionId: dto.id_version_source,
     pageCount: dto.page_count,
     locked: dto.verrouille,
     archived: dto.archive,
     insertions: dto.insertions.map(toInsertion),
+  }
+}
+
+export function toCourseVersion(dto: VersionCoursDto): CourseVersion {
+  return {
+    id: dto.id,
+    versionNumber: dto.numero,
+    pageCount: dto.nb_pages,
+    isCurrent: dto.est_courante,
+    origin: dto.origine,
+    sourceVersionId: dto.id_version_source,
+    quizCount: dto.nb_quiz,
+    createdAt: dto.date_creation ? new Date(dto.date_creation) : undefined,
   }
 }
 

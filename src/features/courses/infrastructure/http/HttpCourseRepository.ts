@@ -3,11 +3,14 @@ import { requestJson, requestVoid } from '@/shared/infrastructure/http/httpClien
 import type { Course } from '../../domain/Course'
 import type { CourseRepository } from '../../domain/CourseRepository'
 import type { CourseStructure, InsertionPlacement, VersionUpdateResult } from '../../domain/CourseStructure'
+import { sortVersionsDescending, type CourseVersion } from '../../domain/CourseVersion'
+import { withVersionListErrors, withVersionRestoreErrors } from '../courseVersionErrors'
 import {
   courseFromDetail,
   courseFromImport,
   courseFromSummary,
   toCourseStructure,
+  toCourseVersion,
   toPositionsHttpDto,
   toVersionUpdateResult,
   type CoursDetailHttpDto,
@@ -15,6 +18,7 @@ import {
   type CoursResumeHttpDto,
   type NouvelleVersionHttpDto,
   type QuizResumeHttpDto,
+  type VersionCoursHttpDto,
 } from './CourseHttpDto'
 
 /** Adaptateur HTTP du port `CourseRepository` (QM-11, QM-17) contre le back-end FastAPI. */
@@ -67,6 +71,23 @@ export class HttpCourseRepository implements CourseRepository {
         requestJson<QuizResumeHttpDto[]>(`/cours/${courseId}/quiz`).catch(() => []),
       ])
       return toVersionUpdateResult(dto, quizzes)
+    })
+  }
+
+  listVersions(courseId: string): Promise<CourseVersion[]> {
+    return withVersionListErrors(async () => {
+      const dtos = await requestJson<VersionCoursHttpDto[]>(`/cours/${courseId}/versions`)
+      return sortVersionsDescending(dtos.map(toCourseVersion))
+    })
+  }
+
+  restoreVersion(courseId: string, versionId: string): Promise<CourseStructure> {
+    return withVersionRestoreErrors(async () => {
+      const detail = await requestJson<CoursDetailHttpDto>(`/cours/${courseId}/versions/${versionId}/restore`, {
+        method: 'POST',
+      })
+      const quizzes = await requestJson<QuizResumeHttpDto[]>(`/cours/${courseId}/quiz`).catch(() => [])
+      return toCourseStructure(detail, quizzes)
     })
   }
 

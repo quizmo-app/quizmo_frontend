@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { SCENARIO_IDS } from '@/mocks/server/fixtures'
 import { MockServer } from '@/mocks/server/MockServer'
 import { AppError } from '@/shared/domain/AppError'
-import { deleteCourse, saveStructure, updateCourseVersion } from '../../domain/useCases'
+import { canRestoreVersion, versionPurgedOnRestore } from '../../domain/CourseVersion'
+import { deleteCourse, restoreCourseVersion, saveStructure, updateCourseVersion } from '../../domain/useCases'
 import { MockCourseRepository } from './MockCourseRepository'
 
 async function expectCode(promise: Promise<unknown>, code: AppError['code']) {
@@ -75,5 +76,115 @@ describe('QM-17 — gestion des cours (mock)', () => {
     // Refus si le fichier n'est pas un PDF
     const docx = new File([new Uint8Array(1024)], 'cours.docx', { type: 'application/msword' })
     await expectCode(updateCourseVersion(repository, result.structure, docx), 'INVALID_FORMAT')
+  })
+})
+
+describe('QM-29 — restaurer une version de cours (mock)', () => {
+  let server: MockServer
+  let repository: MockCourseRepository
+
+  beforeEach(() => {
+    server = new MockServer({ latencyMs: 0, storage: null })
+    repository = new MockCourseRepository(server)
+  })
+
+  it('RR-01 : restaure v1 sur un cours à 2 versions et crée v3 (RESTAURATION, mêmes pages et placements)', async () => {
+    const structure = await repository.getStructure(SCENARIO_IDS.nominal)
+    const versions = await repository.listVersions(SCENARIO_IDS.nominal)
+    expect(versions.map((v) => v.versionNumber)).toEqual([2, 1])
+    const v1 = versions.find((v) => v.versionNumber === 1)!
+    expect(versionPurgedOnRestore(versions)).toBeNull()
+
+    const restored = await restoreCourseVersion(repository, structure, v1)
+    expect(restored.version).toBe(3)
+    expect(restored.origin).toBe('RESTAURATION')
+    expect(restored.sourceVersionId).toBe(v1.id)
+    expect(restored.pageCount).toBe(v1.pageCount)
+    expect(restored.insertions.map((i) => ({ id: i.id, afterPage: i.afterPage }))).toEqual([
+      { id: 'q-tri-1', afterPage: 2 },
+    ])
+
+    const updatedVersions = await repository.listVersions(SCENARIO_IDS.nominal)
+    expect(updatedVersions.map((v) => v.versionNumber)).toEqual([3, 2, 1])
+    expect(updatedVersions.find((v) => v.versionNumber === 3)?.isCurrent).toBe(true)
+  })
+
+  it('RR-02 / RR-03 / RR-05 / RR-06 : purge au-delà de 3 versions, annule une restauration, conserve le PDF partagé et ne réutilise jamais un numéro', async () => {
+    const initial = await repository.getStructure(SCENARIO_IDS.threeVersions)
+    const versionsBefore = await repository.listVersions(SCENARIO_IDS.threeVersions)
+    expect(versionsBefore.map((v) => v.versionNumber)).toEqual([3, 2, 1])
+    expect(versionPurgedOnRestore(versionsBefore)?.versionNumber).toBe(1)
+
+    const v1 = versionsBefore.find((v) => v.versionNumber === 1)!
+
+    // RR-02 : restaurer v1 → v4 courante, v1 purgée → [4, 3, 2]
+    const v4Structure = await restoreCourseVersion(repository, initial, v1)
+    expect(v4Structure.version).toBe(4)
+    expect(v4Structure.origin).toBe('RESTAURATION')
+    const afterRr02 = await repository.listVersions(SCENARIO_IDS.threeVersions)
+    expect(afterRr02.map((v) => v.versionNumber)).toEqual([4, 3, 2])
+    // RR-05 : le PDF de v4 reste consultable bien que v1 ait été purgée
+    const page = await server.getPage(SCENARIO_IDS.threeVersions, 4, 1)
+    expect(page.url).toContain('data:image/svg+xml')
+
+    // RR-03 : annuler la restauration en restaurant v3 → v5 courante, v2 purgée → [5, 4, 3]
+    const v3AfterRr02 = afterRr02.find((v) => v.versionNumber === 3)!
+    const v5Structure = await restoreCourseVersion(repository, v4Structure, v3AfterRr02)
+    expect(v5Structure.version).toBe(5)
+    expect(v5Structure.sourceVersionId).toBe(v3AfterRr02.id)
+    expect(v5Structure.pageCount).toBe(v3AfterRr02.pageCount)
+    const afterRr03 = await repository.listVersions(SCENARIO_IDS.threeVersions)
+    expect(afterRr03.map((v) => v.versionNumber)).toEqual([5, 4, 3])
+    // RR-06 : les numéros sont strictement croissants et jamais réutilisés
+    expect(new Set(afterRr03.map((v) => v.versionNumber)).size).toBe(3)
+  })
+
+  it('RR-04 : la purge d’une version épargne les quiz du cours', async () => {
+    const initial = await repository.getStructure(SCENARIO_IDS.threeVersions)
+    const versions = await repository.listVersions(SCENARIO_IDS.threeVersions)
+    const v1 = versions.find((v) => v.versionNumber === 1)!
+
+    // RR-02 purge v1 (qui portait q-linux-1), puis RR-03 purge v2 (qui portait q-linux-1 et q-linux-2)
+    const v4 = await restoreCourseVersion(repository, initial, v1)
+    const afterRr02 = await repository.listVersions(SCENARIO_IDS.threeVersions)
+    const v3 = afterRr02.find((v) => v.versionNumber === 3)!
+    await restoreCourseVersion(repository, v4, v3)
+
+    // q-linux-1 n'est plus dans la version active v5, mais le quiz existe toujours
+    const quiz = await server.getQuiz('q-linux-1')
+    expect(quiz.id).toBe('q-linux-1')
+  })
+
+  it('RR-07 / RR-09 : refuse la version courante (409) et rend la restauration indisponible avec une seule version', async () => {
+    const nominal = await repository.getStructure(SCENARIO_IDS.nominal)
+    const nominalVersions = await repository.listVersions(SCENARIO_IDS.nominal)
+    const current = nominalVersions.find((v) => v.isCurrent)!
+    await expectCode(restoreCourseVersion(repository, nominal, current), 'VERSION_ALREADY_CURRENT')
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.nominal, current.id), 'VERSION_ALREADY_CURRENT')
+
+    const singleVersions = await repository.listVersions(SCENARIO_IDS.withoutInsertions)
+    expect(singleVersions).toHaveLength(1)
+    expect(canRestoreVersion(singleVersions[0], singleVersions, false, false)).toBe(false)
+    await expectCode(
+      repository.restoreVersion(SCENARIO_IDS.withoutInsertions, singleVersions[0].id),
+      'VERSION_ALREADY_CURRENT',
+    )
+  })
+
+  it('RR-10 / RR-11 : gère identifiant mal formé, version d’un autre cours, autre enseignant, cours inconnu, sans jeton et panne serveur', async () => {
+    const nominalVersions = await repository.listVersions(SCENARIO_IDS.nominal)
+    const otherVersionId = (await repository.listVersions(SCENARIO_IDS.threeVersions))[0].id
+
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.nominal, 'invalide'), 'INVALID_VERSION_ID')
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.nominal, otherVersionId), 'VERSION_NOT_FOUND')
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.otherOwner, nominalVersions[0].id), 'FORBIDDEN')
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.unknown, nominalVersions[0].id), 'NOT_FOUND')
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.nominal, 'panne'), 'SERVER_UNAVAILABLE')
+
+    // Aucun changement après les erreurs et la panne simulée (rollback RR-11)
+    expect((await repository.listVersions(SCENARIO_IDS.nominal)).map((v) => v.versionNumber)).toEqual([2, 1])
+
+    await server.expireSession()
+    await expectCode(repository.restoreVersion(SCENARIO_IDS.nominal, nominalVersions[0].id), 'UNAUTHENTICATED')
   })
 })

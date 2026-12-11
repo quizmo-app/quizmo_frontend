@@ -76,6 +76,12 @@ export function useCourseEditor(repository: CourseRepository, courseId: string) 
         setSave({ status: 'idle' })
       },
       reload: () => setReloadToken((t) => t + 1),
+      applyStructure: (next: CourseStructure) => {
+        setState({ status: 'success', data: next })
+        setDraft(next.insertions)
+        setSave({ status: 'idle' })
+        setVersionUpdate({ status: 'idle' })
+      },
       /** CU1.7 : le quiz vient d'être supprimé côté serveur ; les positions non enregistrées des autres sont gardées. */
       forgetQuiz: (quizId: string) => {
         setState((current) =>

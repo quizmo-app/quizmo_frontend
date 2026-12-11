@@ -63,6 +63,8 @@ const APP_ERROR_CODE_PAR_CODE_FIL: Record<string, AppError['code']> = {
   QUIZ_EN_SEANCE: 'QUIZ_IN_SESSION',
   QUESTIONS_SANS_BONNE_REPONSE: 'QUESTIONS_WITHOUT_CORRECT_ANSWER',
   QUIZ_INTROUVABLE: 'QUIZ_NOT_FOUND',
+  VERSION_DEJA_COURANTE: 'VERSION_ALREADY_CURRENT',
+  VERSION_INTROUVABLE: 'VERSION_NOT_FOUND',
 }
 
 /** Code domaine d'un code fil connu (ex. le code d'un détail de validation), `undefined` sinon. */

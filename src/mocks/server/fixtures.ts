@@ -17,10 +17,18 @@ export interface MockInsertion {
   nbQuestions?: number
 }
 
+export type MockVersionOrigin = 'IMPORT' | 'RESTAURATION'
+
 export interface MockVersion {
+  id?: string
   numero: number
   estCourante: boolean
+  origine?: MockVersionOrigin
+  idVersionSource?: string | null
+  dateCreation?: string
   pages: { titre: string; points: string[] }[]
+  /** Snapshot des insertions de cette version (utilisé lors d'une restauration QM-29). */
+  insertions?: MockInsertion[]
 }
 
 export interface MockCourse {
@@ -56,6 +64,7 @@ export const SCENARIO_QUIZ_IDS = {
 
 export const SCENARIO_IDS = {
   nominal: 'c-algo-tris',
+  threeVersions: 'c-systemes-linux',
   resume: 'c-reseaux-osi',
   withoutInsertions: 'c-sql-bases',
   flaky: 'c-web-http',
@@ -76,10 +85,28 @@ export const courseFixtures: MockCourse[] = [
     dateMaj: '2026-11-20T09:15:00Z',
     accent: '#6366f1',
     versions: [
-      { numero: 1, estCourante: false, pages: [p('Brouillon')] },
       {
+        id: 'c-algo-tris-v1',
+        numero: 1,
+        estCourante: false,
+        origine: 'IMPORT',
+        idVersionSource: null,
+        dateCreation: '2026-11-10T09:00:00Z',
+        pages: [
+          p('Introduction aux tris', 'Objectifs du chapitre', 'Tri par sélection'),
+          p('Tri par sélection', 'Principe itératif', 'Complexité quadratique'),
+          p('Tri par insertion', 'Insertion séquentielle', 'Cas presque trié'),
+          p('Bilan v1', 'Premiers exercices'),
+        ],
+        insertions: [{ id: 'q-tri-1', type: 'QUIZ', apresPage: 2, ordre: 1, titre: 'Tri par sélection', nbQuestions: 5 }],
+      },
+      {
+        id: 'c-algo-tris-v2',
         numero: 2,
         estCourante: true,
+        origine: 'IMPORT',
+        idVersionSource: null,
+        dateCreation: '2026-11-20T09:15:00Z',
         pages: [
           p('Les algorithmes de tri', 'Licence 2 Informatique', 'Séance 4'),
           p('Pourquoi trier ?', 'Recherche dichotomique en O(log n)', 'Détection de doublons', 'Affichage ordonné'),
@@ -101,6 +128,76 @@ export const courseFixtures: MockCourse[] = [
       { id: 'lb-tri-1', type: 'LEADERBOARD', apresPage: 4, ordre: 2, titre: 'Classement après le quiz 1' },
       { id: 'q-tri-2', type: 'QUIZ', apresPage: 9, ordre: 1, titre: 'Tri fusion et tri rapide', nbQuestions: 8 },
       { id: 'lb-tri-final', type: 'LEADERBOARD', apresPage: 12, ordre: 1, titre: 'Classement final' },
+    ],
+  },
+  {
+    id: SCENARIO_IDS.threeVersions,
+    ownerId: DEMO_TEACHER.id,
+    titre: 'Systèmes — Introduction à Linux',
+    description: 'Jeu de test à 3 versions conservées avec placements de quiz distincts (QM-29 RR-02).',
+    archive: false,
+    pdfDisponible: true,
+    dateMaj: '2026-11-22T11:30:00Z',
+    accent: '#14b8a6',
+    versions: [
+      {
+        id: 'c-systemes-linux-v1',
+        numero: 1,
+        estCourante: false,
+        origine: 'IMPORT',
+        idVersionSource: null,
+        dateCreation: '2026-11-01T08:00:00Z',
+        pages: [
+          p('Introduction à Linux', 'Noyau et distribution'),
+          p('Arborescence des fichiers', 'Racine /, /home, /etc'),
+          p('Commandes de base', 'ls, cd, pwd, cp, mv'),
+          p('Premiers exercices', 'Navigation dans le terminal'),
+        ],
+        insertions: [{ id: 'q-linux-1', type: 'QUIZ', apresPage: 2, ordre: 1, titre: 'Commandes de base', nbQuestions: 4 }],
+      },
+      {
+        id: 'c-systemes-linux-v2',
+        numero: 2,
+        estCourante: false,
+        origine: 'IMPORT',
+        idVersionSource: null,
+        dateCreation: '2026-11-12T10:00:00Z',
+        pages: [
+          p('Introduction à Linux', 'Noyau et distribution'),
+          p('Arborescence des fichiers', 'Racine /, /home, /etc'),
+          p('Commandes de base', 'ls, cd, pwd, cp, mv'),
+          p('Droits et permissions', 'chmod, chown, rwx'),
+          p('Exercices v2', 'Droits sur les répertoires'),
+        ],
+        insertions: [
+          { id: 'q-linux-1', type: 'QUIZ', apresPage: 2, ordre: 1, titre: 'Commandes de base', nbQuestions: 4 },
+          { id: 'q-linux-2', type: 'QUIZ', apresPage: 4, ordre: 1, titre: 'Droits et permissions', nbQuestions: 5 },
+        ],
+      },
+      {
+        id: 'c-systemes-linux-v3',
+        numero: 3,
+        estCourante: true,
+        origine: 'IMPORT',
+        idVersionSource: null,
+        dateCreation: '2026-11-22T11:30:00Z',
+        pages: [
+          p('Introduction à Linux', 'Noyau et distribution'),
+          p('Arborescence des fichiers', 'Racine /, /home, /etc'),
+          p('Commandes de base', 'ls, cd, pwd, cp, mv'),
+          p('Droits et permissions', 'chmod, chown, rwx'),
+          p('Processus et signaux', 'ps, top, kill'),
+          p('Synthèse du chapitre', 'Flux et redirections'),
+        ],
+        insertions: [
+          { id: 'q-linux-2', type: 'QUIZ', apresPage: 3, ordre: 1, titre: 'Droits et permissions', nbQuestions: 5 },
+          { id: 'lb-linux', type: 'LEADERBOARD', apresPage: 6, ordre: 1, titre: 'Classement final Linux' },
+        ],
+      },
+    ],
+    insertions: [
+      { id: 'q-linux-2', type: 'QUIZ', apresPage: 3, ordre: 1, titre: 'Droits et permissions', nbQuestions: 5 },
+      { id: 'lb-linux', type: 'LEADERBOARD', apresPage: 6, ordre: 1, titre: 'Classement final Linux' },
     ],
   },
   {
