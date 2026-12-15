@@ -48,8 +48,8 @@ describe('QM-17 — gestion des cours (mock)', () => {
     const reloaded = await repository.getStructure(SCENARIO_IDS.nominal)
     expect(insertionsAfter(reloaded.insertions, 4).map((i) => i.id)).toEqual(['q-tri-2', 'q-tri-1', 'lb-tri-1'])
     const plan = await startPresentation(new MockPresentationRepository(server), SCENARIO_IDS.nominal)
-    const afterPage4 = plan.items.filter((item) => item.kind !== 'course-page' && item.afterPage === 4)
-    expect(afterPage4.map((item) => item.title)).toEqual([
+    const afterPage4 = plan.items.flatMap((item) => (item.kind !== 'course-page' && item.afterPage === 4 ? [item.title] : []))
+    expect(afterPage4).toEqual([
       'Tri fusion et tri rapide',
       'Tri par sélection',
       'Classement après le quiz 1',

@@ -196,7 +196,6 @@ export function CourseEditorPage({
     const restored = await versionRestore.confirm(structure)
     if (!restored) return
     editor.applyStructure(restored)
-    setDeletedQuizTitle(null)
   }
 
   return (
