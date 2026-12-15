@@ -49,6 +49,10 @@ export class MockCourseRepository implements CourseRepository {
     return withAppErrors(() => this.server.saveStructure(courseId, toPositionsDto(placements)))
   }
 
+  removeInsertion(courseId: string, insertionId: string): Promise<void> {
+    return withAppErrors(() => this.server.removeInsertion(courseId, insertionId))
+  }
+
   updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult> {
     return withAppErrors(async () => toVersionUpdateResult(await this.server.updateVersion(courseId, fichier)))
   }

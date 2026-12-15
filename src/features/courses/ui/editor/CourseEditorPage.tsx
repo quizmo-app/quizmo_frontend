@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { QuizRepository } from '@/features/quiz/domain/QuizRepository'
-import { useQuizDeletion } from '@/features/quiz/application/useQuizDeletion'
 import { useQuizDuplication } from '@/features/quiz/application/useQuizDuplication'
-import { DeleteQuizDialog } from '@/features/quiz/ui/DeleteQuizDialog'
 import { DuplicateQuizDialog } from '@/features/quiz/ui/DuplicateQuizDialog'
 import { useBlocker, useNavigate, useParams } from 'react-router'
 import { paths, type FlashState } from '@/shared/routing/paths'
@@ -15,6 +13,7 @@ import { Notice } from '@/shared/ui/Notice'
 import { TeacherLayout } from '@/shared/ui/TeacherLayout'
 import { useCourseDeletion } from '../../application/useCourseDeletion'
 import { useCourseEditor } from '../../application/useCourseEditor'
+import { useInsertionRemoval, type InsertionToRemove } from '../../application/useInsertionRemoval'
 import { useCourseVersionRestore } from '../../application/useCourseVersionRestore'
 import type { CourseRepository, PageThumbnailRenderer } from '../../domain/CourseRepository'
 import { insertionsAfter } from '../../domain/CourseStructure'
@@ -31,7 +30,7 @@ import { VersionHistoryPanel } from './VersionHistoryPanel'
 /**
  * EF-03 → EF-06 — Éditeur de cours : miniatures des pages de la version active,
  * emplacements des quiz et classements, enregistrement de la structure.
- * CU1.7 : chaque quiz s'y modifie (page dédiée), s'y déplace ou s'y supprime (après confirmation).
+ * CU1.7 : chaque quiz s'y modifie (page dédiée), s'y déplace ou s'en retire (sans être supprimé : il reste dans le cours).
  * QM-30 : il s'y duplique aussi, dans ce cours ou vers un autre ; la copie s'ouvre ensuite dans l'éditeur de quiz.
  */
 export function CourseEditorPage({
@@ -50,11 +49,10 @@ export function CourseEditorPage({
   const [showVersions, setShowVersions] = useState(false)
   const [versionRefreshKey, setVersionRefreshKey] = useState(0)
   const versionRestore = useCourseVersionRestore(repository, courseId, versionRefreshKey)
-  const quizDeletion = useQuizDeletion(quizRepository)
+  const insertionRemoval = useInsertionRemoval(repository, courseId)
   const quizDuplication = useQuizDuplication(quizRepository, async () =>
     (await repository.listMyCourses()).map((course) => ({ courseId: course.id, title: course.title, pageCount: course.pageCount })),
   )
-  const [deletedQuizTitle, setDeletedQuizTitle] = useState<string | null>(null)
   const navigate = useNavigate()
   const flash = useFlash()
 
@@ -65,14 +63,14 @@ export function CourseEditorPage({
       editor.dirty && !leavingAfterDeletion.current && currentLocation.pathname !== nextLocation.pathname,
   )
 
-  // 401 à la suppression (R17-07), à la duplication (RDUP-12) ou à la restauration (QM-29 RR-10) :
+  // 401 au retrait d'un quiz, à la duplication (RDUP-12) ou à la restauration (QM-29 RR-10) :
   // redirection vers la connexion, qui ramène ici ensuite.
-  const quizDeletionError = quizDeletion.error
+  const removalError = insertionRemoval.error
   const quizDuplicationError = quizDuplication.error
   const versionRestoreError = versionRestore.restoreError
   useEffect(() => {
     if (
-      quizDeletionError?.code !== 'UNAUTHENTICATED' &&
+      removalError?.code !== 'UNAUTHENTICATED' &&
       quizDuplicationError?.code !== 'UNAUTHENTICATED' &&
       versionRestoreError?.code !== 'UNAUTHENTICATED'
     ) {
@@ -80,7 +78,7 @@ export function CourseEditorPage({
     }
     leavingAfterDeletion.current = true
     navigate(paths.login(paths.courseEditor(courseId)))
-  }, [quizDeletionError, quizDuplicationError, versionRestoreError, navigate, courseId])
+  }, [removalError, quizDuplicationError, versionRestoreError, navigate, courseId])
 
   const { state, structure } = editor
 
@@ -153,12 +151,10 @@ export function CourseEditorPage({
                 })
             : undefined
         }
-        onDelete={
+        removing={insertionRemoval.removingId === insertion.id}
+        onRemove={
           insertion.quizId
-            ? () => {
-                setDeletedQuizTitle(null)
-                quizDeletion.request({ quizId: insertion.quizId!, title: insertion.title })
-              }
+            ? () => removeQuiz({ insertionId: insertion.id, quizId: insertion.quizId!, title: insertion.title })
             : undefined
         }
       />
@@ -179,12 +175,10 @@ export function CourseEditorPage({
     navigate(paths.editQuiz(copy.courseId, copy.id), { state: navState })
   }
 
-  const confirmQuizDeletion = async () => {
-    const deleted = await quizDeletion.confirm()
-    if (deleted) {
-      editor.forgetQuiz(deleted.quizId)
-      setDeletedQuizTitle(deleted.title)
-    }
+  // Le quiz retiré quitte l'éditeur sans perdre les déplacements non enregistrés des autres.
+  const removeQuiz = async (quiz: InsertionToRemove) => {
+    const removed = await insertionRemoval.remove(quiz)
+    if (removed) editor.forgetQuiz(removed.quizId)
   }
 
 
@@ -202,7 +196,6 @@ export function CourseEditorPage({
     const restored = await versionRestore.confirm(structure)
     if (!restored) return
     editor.applyStructure(restored)
-    setDeletedQuizTitle(null)
   }
 
   return (
@@ -273,10 +266,20 @@ export function CourseEditorPage({
 
       <div className="mt-(--space-5) flex flex-col gap-(--space-3)">
         {flash && <Notice tone="success">{flash.message}</Notice>}
-        {deletedQuizTitle && <Notice tone="success">Le quiz « {deletedQuizTitle} » a été supprimé, avec ses questions.</Notice>}
+        {insertionRemoval.removedTitle && (
+          <Notice tone="success">
+            « {insertionRemoval.removedTitle} » est retiré du cours. Il est conservé avec ses questions : vous pouvez le réinsérer
+            depuis « Ajouter un quiz », puis « Insérer un quiz existant ».
+          </Notice>
+        )}
+        {insertionRemoval.error && insertionRemoval.error.code !== 'UNAUTHENTICATED' && (
+          <p role="alert" className="rounded-sm bg-danger px-(--space-3) py-(--space-2) typo-body-small text-danger-ink">
+            {insertionRemoval.error.message}
+          </p>
+        )}
         {editor.lock === 'in-session' && (
           <Notice title="Cours verrouillé pendant la séance">
-            Une présentation de ce cours est en cours. Terminez-la pour modifier, déplacer ou supprimer les quiz.
+            Une présentation de ce cours est en cours. Terminez-la pour modifier, déplacer ou retirer les quiz.
           </Notice>
         )}
         {editor.lock === 'archived' && (
@@ -420,14 +423,6 @@ export function CourseEditorPage({
       )}
 
       <DuplicateQuizDialog duplication={quizDuplication} onConfirm={confirmQuizDuplication} />
-
-      <DeleteQuizDialog
-        quiz={quizDeletion.pending}
-        deleting={quizDeletion.deleting}
-        error={quizDeletion.error}
-        onCancel={quizDeletion.cancel}
-        onConfirm={confirmQuizDeletion}
-      />
 
       <DeleteCourseDialog
         course={deletion.pending}

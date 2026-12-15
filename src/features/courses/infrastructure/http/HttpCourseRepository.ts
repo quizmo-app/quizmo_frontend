@@ -62,6 +62,10 @@ export class HttpCourseRepository implements CourseRepository {
     )
   }
 
+  removeInsertion(courseId: string, insertionId: string): Promise<void> {
+    return withAppErrors(() => requestVoid(`/cours/${courseId}/insertions/${insertionId}`, { method: 'DELETE' }))
+  }
+
   updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult> {
     return withAppErrors(async () => {
       const form = new FormData()

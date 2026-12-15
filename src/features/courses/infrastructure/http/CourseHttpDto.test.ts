@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toCourseStructure, toCourseVersion } from './CourseHttpDto'
+import { toCourseStructure, toCourseVersion, toPositionsHttpDto } from './CourseHttpDto'
 
 describe('QM-29 — mapping DTO HTTP des versions et restaurations', () => {
   it('mappe CoursDetail enrichi avec origine et idVersionSource', () => {
@@ -59,5 +59,19 @@ describe('QM-29 — mapping DTO HTTP des versions et restaurations', () => {
     expect(restored.sourceVersionId).toBe('10')
     expect(restored.quizCount).toBe(2)
     expect(restored.createdAt?.toISOString()).toBe('2026-12-03T10:00:00.000Z')
+  })
+})
+
+describe('EF-06 — corps de PUT /api/cours/{id}/structure', () => {
+  it('envoie l’ordre de chaque insertion sur sa page, pour que la présentation le suive', () => {
+    expect(
+      toPositionsHttpDto([
+        { id: '12', afterPage: 4, order: 1 },
+        { id: '7', afterPage: 4, order: 2 },
+      ]),
+    ).toEqual([
+      { idInsertion: 12, apresPage: 4, ordre: 1 },
+      { idInsertion: 7, apresPage: 4, ordre: 2 },
+    ])
   })
 })

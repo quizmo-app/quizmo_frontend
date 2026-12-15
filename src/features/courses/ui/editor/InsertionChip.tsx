@@ -8,7 +8,9 @@ import { FIRST_POSITION, type Insertion } from '../../domain/CourseStructure'
 /**
  * Emplacement d'un quiz ou d'un classement « après la page n ».
  * Déplacement au clavier ou à la souris : flèches (cran par cran) ou choix direct de la page (1..N).
- * Un quiz se prévisualise (CU1.10), se modifie, se duplique (QM-30) ou se supprime aussi d'ici (CU1.7).
+ * Les flèches changent d'abord l'ordre parmi les insertions de la même page (ordre de passage en présentation).
+ * Un quiz se prévisualise (CU1.10), se modifie, se duplique (QM-30) ou se retire du cours d'ici : retiré,
+ * il n'est pas supprimé et se réinsère depuis « Insérer un quiz existant ».
  */
 export function InsertionChip({
   insertion,
@@ -21,7 +23,8 @@ export function InsertionChip({
   onPreview,
   onEdit,
   onDuplicate,
-  onDelete,
+  removing = false,
+  onRemove,
 }: {
   insertion: Insertion
   pageCount: number
@@ -36,8 +39,10 @@ export function InsertionChip({
   onEdit?: () => void
   /** QM-30 : ouvrir la fenêtre de duplication (cours cible et position). */
   onDuplicate?: () => void
-  /** CU1.7 : demander la suppression du quiz (confirmation ensuite). */
-  onDelete?: () => void
+  /** Le retrait de ce quiz est en cours d'envoi. */
+  removing?: boolean
+  /** Retirer le quiz du déroulé du cours, sans le supprimer (quiz uniquement). */
+  onRemove?: () => void
 }) {
   const selectId = useId()
   const isQuiz = insertion.kind === 'quiz'
@@ -101,7 +106,7 @@ export function InsertionChip({
         </div>
       )}
 
-      {isQuiz && (onPreview || (!readOnly && (onEdit || onDuplicate || onDelete))) && (
+      {isQuiz && (onPreview || (!readOnly && (onEdit || onDuplicate || onRemove))) && (
         <div className="mt-(--space-3) flex flex-wrap gap-(--space-2)">
           {onPreview && (
             <Button size="sm" variant="secondary" onClick={onPreview} aria-label={`Prévisualiser le quiz « ${insertion.title} »`}>
@@ -118,9 +123,16 @@ export function InsertionChip({
               Dupliquer
             </Button>
           )}
-          {!readOnly && onDelete && (
-            <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Supprimer le quiz « ${insertion.title} »`}>
-              Supprimer
+          {!readOnly && onRemove && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onRemove}
+              disabled={removing}
+              aria-label={`Retirer le quiz « ${insertion.title} » du cours`}
+              title="Le quiz quitte le déroulé du cours, mais il est conservé et peut être réinséré."
+            >
+              {removing ? 'Retrait…' : 'Retirer'}
             </Button>
           )}
         </div>
