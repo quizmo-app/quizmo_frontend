@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { shuffleChoices } from '../domain/choiceOrder'
 import type { StudentConnection, StudentLiveGateway } from '../domain/LiveSessionGateway'
 import { initialPlayState, playReducer } from '../domain/playMachine'
 
@@ -13,7 +14,20 @@ export function useLiveAnswer(gateway: StudentLiveGateway, sessionId: string, to
   useEffect(() => {
     if (!token) return
     const connection = gateway.connect(sessionId, token, {
-      onEvent: (event) => dispatch({ type: 'LIVE_EVENT', event, now: performance.now() }),
+      onEvent: (event) => {
+        // Chaque étudiant voit les choix dans son propre ordre, stable à la reconnexion.
+        const shown =
+          event.type === 'question-started'
+            ? {
+                ...event,
+                question: {
+                  ...event.question,
+                  choices: shuffleChoices(event.question.choices, `${token}:${event.question.questionId}`),
+                },
+              }
+            : event
+        dispatch({ type: 'LIVE_EVENT', event: shown, now: performance.now() })
+      },
       onStatus: (status) => dispatch({ type: 'STATUS', status }),
     })
     connectionRef.current = connection

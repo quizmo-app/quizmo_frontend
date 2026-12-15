@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canShift,
   findMisplacedInsertions,
   hasPlacementChanges,
   insertionsAfter,
   moveInsertion,
   shiftInsertion,
+  toPlacements,
   withoutQuiz,
   type Insertion,
 } from './CourseStructure'
@@ -57,6 +59,44 @@ describe('shiftInsertion', () => {
     expect(shiftInsertion(list, 'a', -1, 5)).toBe(list)
     const last = [quiz('z', 5)]
     expect(shiftInsertion(last, 'z', 1, 5)).toBe(last)
+  })
+})
+
+describe('ordre des insertions d’une même page', () => {
+  it('inverse deux quiz après la même page : nouvel ordre envoyé et modification détectée', () => {
+    const saved = [quiz('a', 3, 1), quiz('b', 3, 2), quiz('c', 5, 1)]
+    const reordered = shiftInsertion(saved, 'b', -1, 5)
+    expect(toPlacements(reordered)).toEqual([
+      { id: 'b', afterPage: 3, order: 1 },
+      { id: 'a', afterPage: 3, order: 2 },
+      { id: 'c', afterPage: 5, order: 1 },
+    ])
+    expect(hasPlacementChanges(saved, reordered)).toBe(true)
+    // Revenir à l'ordre d'origine annule la modification.
+    expect(hasPlacementChanges(saved, shiftInsertion(reordered, 'a', -1, 5))).toBe(false)
+  })
+
+  it('↓ échange aussi sans changer de page', () => {
+    const list = [quiz('a', 3, 1), quiz('b', 3, 2), quiz('c', 3, 3)]
+    const moved = shiftInsertion(list, 'a', 1, 5)
+    expect(insertionsAfter(moved, 3).map((i) => i.id)).toEqual(['b', 'a', 'c'])
+    expect(moved.every((i) => i.afterPage === 3)).toBe(true)
+  })
+
+  it('aux bornes du cours, ↑/↓ restent actifs tant qu’une voisine est sur la même page', () => {
+    const first = [quiz('a', 1, 1), quiz('b', 1, 2)]
+    expect(canShift(first, 'a', -1, 5)).toBe(false)
+    expect(canShift(first, 'b', -1, 5)).toBe(true)
+    const last = [quiz('y', 5, 1), quiz('z', 5, 2)]
+    expect(canShift(last, 'y', 1, 5)).toBe(true)
+    expect(canShift(last, 'z', 1, 5)).toBe(false)
+  })
+
+  it('toPlacements renumérote 1..n par page, même si les ordres enregistrés ont des trous', () => {
+    expect(toPlacements([quiz('a', 2, 7), quiz('b', 2, 3)]).map((p) => [p.id, p.order])).toEqual([
+      ['b', 1],
+      ['a', 2],
+    ])
   })
 })
 

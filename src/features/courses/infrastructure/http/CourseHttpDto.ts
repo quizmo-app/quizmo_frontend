@@ -15,7 +15,6 @@
  *                               est refusée par le back-end, 409 COURS_VERROUILLE)
  *  - `updatedAt`              → date de la lecture (pas de `dateMaj` côté back-end)
  *  - `questionCount` (insertion) → complété par GET /api/cours/{id}/quiz quand disponible
- *  - `order` à l'enregistrement → non envoyé : PUT …/structure ne prend que `apresPage`
  */
 import type { Course } from '../../domain/Course'
 import type { CourseStructure, Insertion, InsertionPlacement, VersionUpdateAlert, VersionUpdateResult } from '../../domain/CourseStructure'
@@ -76,6 +75,8 @@ export interface CoursImporteHttpDto {
 export interface PositionInsertionHttpDto {
   idInsertion: number
   apresPage: number
+  /** Rang parmi les insertions de la même page (1, 2, …) : ordre d'exécution pendant la présentation. */
+  ordre: number
 }
 
 /** GET /api/cours/{id}/quiz → 200 : résumé des quiz du cours (utilisé pour le nombre de questions). */
@@ -175,7 +176,7 @@ export function toCourseVersion(dto: VersionCoursHttpDto): CourseVersion {
 }
 
 export function toPositionsHttpDto(placements: InsertionPlacement[]): PositionInsertionHttpDto[] {
-  return placements.map((p) => ({ idInsertion: Number(p.id), apresPage: p.afterPage }))
+  return placements.map((p) => ({ idInsertion: Number(p.id), apresPage: p.afterPage, ordre: p.order }))
 }
 
 /** Alerte renvoyée par POST /api/cours/{id}/versions quand une insertion est déplacée sur la dernière page. */

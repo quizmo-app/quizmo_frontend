@@ -9,7 +9,10 @@ import { Dialog } from '@/shared/ui/Dialog'
 import { Notice } from '@/shared/ui/Notice'
 import { TeacherLayout } from '@/shared/ui/TeacherLayout'
 import { useEditQuiz } from '../../application/useEditQuiz'
+import type { Question } from '../../domain/Quiz'
+import type { QuestionImageRepository } from '../../domain/QuestionImageRepository'
 import type { QuizRepository } from '../../domain/QuizRepository'
+import { QuestionImageDraftField } from '../image/QuestionImageDraftField'
 import { McqQuestionForm } from '../McqQuestionForm'
 import { OpenQuestionForm } from '../OpenQuestionForm'
 import { PreservedQuestionCard } from './PreservedQuestionCard'
@@ -19,10 +22,18 @@ const inputClass = 'rounded-sm border border-border bg-surface-300 px-(--space-3
 /**
  * CU1.7 : « Éditer le titre, la durée ou les questions » d'un quiz choisi dans l'éditeur de cours.
  * La position du quiz se change dans l'éditeur de cours (structure, QM-17), pas ici.
+ * QM-26 : l'image de chaque question s'ajoute, se remplace ou se retire ici aussi, envoyée à l'enregistrement.
  */
-export function EditQuizPage({ repository }: { repository: QuizRepository }) {
+export function EditQuizPage({
+  repository,
+  imageRepository,
+}: {
+  repository: QuizRepository
+  /** QM-26 : envoi des images des questions après l'enregistrement du quiz. */
+  imageRepository: QuestionImageRepository
+}) {
   const { courseId = '', quizId = '' } = useParams()
-  const editor = useEditQuiz(repository, quizId)
+  const editor = useEditQuiz(repository, imageRepository, quizId)
   const navigate = useNavigate()
   // Message transmis par la navigation (ex. « Copie créée », QM-30).
   const flash = useFlash()
@@ -97,6 +108,23 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
 
   const saving = save.status === 'saving'
   const invalidQuestionCount = Object.keys(errors.byQuestion).length
+  const failedImageCount = Object.keys(editor.imageErrors).length + editor.lostImageCount
+
+  // QM-26 : champ « Image » d'une question QCM ou réponse libre (brouillon jusqu'à l'enregistrement).
+  function imageField(question: Question) {
+    const change = editor.imageChanges[question.id]
+    return (
+      <QuestionImageDraftField
+        file={change?.kind === 'replace' ? change.file : null}
+        onChange={(file) => (file ? editor.chooseImage(question.id, file) : editor.removeImage(question.id))}
+        disabled={saving}
+        savedImage={question.image ?? null}
+        savedImageRemoved={change?.kind === 'remove'}
+        onKeepSavedImage={() => editor.keepSavedImage(question.id)}
+        serverError={editor.imageErrors[question.id]?.message ?? null}
+      />
+    )
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -121,7 +149,9 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
           </Badge>
         </div>
         <p className="mt-(--space-2) typo-body-small text-ink-muted">
-          Pour changer la place du quiz dans le cours, déplacez-le depuis l’éditeur du cours.{' '}
+          Pour changer la place du quiz dans le cours, déplacez-le depuis l’éditeur du cours. Les images ajoutées,
+          remplacées ou retirées sont envoyées à l’enregistrement du quiz : rien n’est envoyé si vous quittez sans
+          enregistrer.{' '}
           <Link to={paths.previewQuiz(courseId, quizId)} className="font-bold text-brand underline">
             Prévisualiser le quiz enregistré
           </Link>
@@ -196,6 +226,7 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
                   question={question}
                   errors={errors.byQuestion[question.id] ?? []}
                   onChange={(updated) => editor.updateQuestion(question.id, updated)}
+                  imageField={imageField(question)}
                 />
               )
             }
@@ -207,6 +238,7 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
                   question={question}
                   errors={errors.byQuestion[question.id] ?? []}
                   onChange={(updated) => editor.updateQuestion(question.id, updated)}
+                  imageField={imageField(question)}
                 />
               )
             }
@@ -222,6 +254,17 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
             + Question réponse libre
           </Button>
         </div>
+
+        {failedImageCount > 0 && (
+          <Notice
+            tone="danger"
+            title={`${failedImageCount} image${failedImageCount > 1 ? 's' : ''} non enregistrée${failedImageCount > 1 ? 's' : ''}`}
+          >
+            {editor.lostImageCount > 0
+              ? 'Le quiz est bien enregistré, mais une image n’a pas pu être rattachée à sa question : choisissez-la de nouveau, puis enregistrez.'
+              : 'Le quiz est bien enregistré. Corrigez l’image de la question signalée puis enregistrez de nouveau, ou retirez-la.'}
+          </Notice>
+        )}
 
         {save.status === 'error' && save.error.code !== 'UNAUTHENTICATED' && (
           <p role="alert" className="rounded-sm bg-danger px-(--space-3) py-(--space-2) typo-body-small text-danger-ink">
@@ -242,7 +285,7 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
               Annuler les modifications
             </Button>
             <Button type="submit" disabled={saving || !editor.dirty}>
-              {saving ? 'Enregistrement…' : 'Enregistrer'}
+              {save.status === 'saving' ? (save.step === 'images' ? 'Envoi des images…' : 'Enregistrement…') : 'Enregistrer'}
             </Button>
           </div>
         </div>
@@ -261,7 +304,7 @@ export function EditQuizPage({ repository }: { repository: QuizRepository }) {
           </>
         }
       >
-        Vos modifications du quiz seront perdues.
+        Vos modifications du quiz seront perdues, images comprises.
       </Dialog>
     </TeacherLayout>
   )

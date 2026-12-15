@@ -10,7 +10,7 @@ import type {
 import { MAX_KEPT_VERSIONS } from '@/features/courses/domain/CourseVersion'
 import type { PageDto, PlanPresentationDto } from '@/features/course-presentation/infrastructure/PresentationDto'
 import type { QuestionResults } from '@/features/question-results/domain/QuestionResults'
-import type { NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
+import type { CourseQuizDto, NewInsertionDto, InsertionResponseDto } from '@/features/insertion/infrastructure/InsertionDto'
 import type { BaremeUpdate, QuizBareme } from '@/features/quiz/domain/Bareme'
 import type { ClassementDto } from '@/features/leaderboard/infrastructure/LeaderboardDto'
 import type {
@@ -569,6 +569,41 @@ export class MockServer {
     return structuredClone(updated)
   }
 
+  // ───────────────────────────── GET /cours/{id}/quiz (choix du quiz existant à insérer) ─────────────────────────────
+
+  async listCourseQuizzes(courseId: string): Promise<CourseQuizDto[]> {
+    await this.simulateNetwork()
+    const teacherId = this.requireSession()
+    const course = this.courses.find((c) => c.id === courseId)
+    if (!course) throw new ApiError(404, 'COURS_INTROUVABLE')
+    if (course.ownerId !== teacherId) throw new ApiError(403, 'ACCES_REFUSE')
+    return this.courseQuizzes(course)
+  }
+
+  /**
+   * Quiz du cours : ceux placés dans la version courante (`apresPage`), ceux que seule une version
+   * précédente porte, et ceux créés ou modifiés ici (`quizzes`), qui survivent à la purge d'une version.
+   */
+  private courseQuizzes(course: MockCourse): CourseQuizDto[] {
+    const known = new Map<string, CourseQuizDto>()
+    const remember = (insertion: MockInsertion, apresPage: number | null) => {
+      if (insertion.type !== 'QUIZ' || known.has(insertion.id)) return
+      known.set(insertion.id, { idQuiz: insertion.id, titre: insertion.titre, nbQuestions: insertion.nbQuestions ?? 1, apresPage })
+    }
+    course.insertions.forEach((insertion) => remember(insertion, insertion.apresPage))
+    course.versions.forEach((version) => version.insertions?.forEach((insertion) => remember(insertion, null)))
+    for (const content of Object.values(this.quizzes)) {
+      if (content.courseId !== course.id) continue
+      known.set(content.id, {
+        idQuiz: content.id,
+        titre: content.titre,
+        nbQuestions: content.questions.length,
+        apresPage: known.get(content.id)?.apresPage ?? null,
+      })
+    }
+    return [...known.values()]
+  }
+
   // ───────────────────────────── POST /cours/{id}/versions/{n}/insertions (CU1.4) ─────────────────────────────
 
   async insertQuiz(courseId: string, input: NewInsertionDto): Promise<InsertionResponseDto> {
@@ -582,15 +617,15 @@ export class MockServer {
     if (!Number.isInteger(input.apresPage) || input.apresPage < 0 || input.apresPage > pageCount) {
       throw new ApiError(400, 'PAGE_INVALIDE')
     }
-    if (!input.idQuiz || input.idQuiz.trim().length === 0 || input.idQuiz === 'invalide') {
-      throw new ApiError(422, 'QUIZ_INVALIDE')
-    }
-    // Scénarios de démonstration par identifiant : aucun catalogue de quiz non insérés n'existe encore.
+    // Scénario de démonstration par identifiant (le choix se fait dans la liste des quiz du cours).
     if (input.idQuiz === 'version-archivee') throw new ApiError(409, 'VERSION_NON_COURANTE')
-    if (course.insertions.some((insertion) => insertion.id === input.idQuiz)) throw new ApiError(409, 'QUIZ_DEJA_INSERE')
+    // Comme le back-end : un quiz d'un autre cours, inconnu ou sans question est refusé.
+    const quiz = this.courseQuizzes(course).find((q) => q.idQuiz === input.idQuiz)
+    if (!quiz || quiz.nbQuestions < 1) throw new ApiError(422, 'QUIZ_INVALIDE')
+    if (quiz.apresPage !== null) throw new ApiError(409, 'QUIZ_DEJA_INSERE')
 
     const ordre = course.insertions.filter((insertion) => insertion.apresPage === input.apresPage).length + 1
-    course.insertions.push({ id: input.idQuiz, type: 'QUIZ', apresPage: input.apresPage, ordre, titre: 'Quiz', nbQuestions: 1 })
+    course.insertions.push({ id: quiz.idQuiz, type: 'QUIZ', apresPage: input.apresPage, ordre, titre: quiz.titre, nbQuestions: quiz.nbQuestions })
     this.persistCourses()
 
     return { idInsertion: `ins-${Date.now().toString(36)}`, apresPage: input.apresPage, ordre }
@@ -601,6 +636,7 @@ export class MockServer {
   async getQuiz(quizId: string): Promise<QuizDetailDto> {
     await this.simulateNetwork()
     const { course, content } = this.ownedQuiz(quizId)
+    this.trackQuestions(course, content)
     return this.toQuizDetailDto(course, content)
   }
 
@@ -625,6 +661,11 @@ export class MockServer {
       })),
     }
     this.quizzes[quizId] = updated
+    // Comme le back-end : une question conservée garde son identifiant, donc son image ; une question
+    // supprimée perd la sienne (ON DELETE CASCADE sur question_medias).
+    const keptIds = new Set(updated.questions.map((q) => q.idQuestion))
+    this.forgetQuestions(content.questions.map((q) => q.idQuestion).filter((id) => !keptIds.has(id)))
+    this.trackQuestions(course, updated)
     course.insertions = course.insertions.map((i) =>
       i.id === quizId ? { ...i, titre: updated.titre, nbQuestions: updated.questions.length } : i,
     )
@@ -638,14 +679,40 @@ export class MockServer {
 
   async deleteQuiz(quizId: string): Promise<void> {
     await this.simulateNetwork()
-    const { course } = this.ownedQuiz(quizId)
+    const { course, content } = this.ownedQuiz(quizId)
     if (this.isInSession(course.id)) throw new ApiError(409, 'COURS_VERROUILLE')
-    // Cascade : questions (contenu) et insertion du quiz dans le cours.
+    // Cascade : questions (contenu, images) et insertion du quiz dans le cours.
+    this.forgetQuestions(content.questions.map((q) => q.idQuestion))
     course.insertions = course.insertions.filter((i) => i.id !== quizId)
+    // Comme les clés étrangères du back-end : le quiz quitte aussi les versions précédentes.
+    for (const version of course.versions) {
+      if (version.insertions) version.insertions = version.insertions.filter((i) => i.id !== quizId)
+    }
     delete this.quizzes[quizId]
     course.dateMaj = new Date().toISOString()
     this.persistCourses()
     this.persistQuizzes()
+  }
+
+  // ───────────────────────────── DELETE /cours/{id}/insertions/{idInsertion} ─────────────────────────────
+
+  /** Retire un quiz du déroulé sans le supprimer : son contenu est gardé, il pourra être réinséré. */
+  async removeInsertion(courseId: string, insertionId: string): Promise<void> {
+    await this.simulateNetwork()
+    const course = this.ownedCourse(courseId)
+    if (this.isInSession(course.id)) throw new ApiError(409, 'COURS_VERROUILLE')
+    const removed = course.insertions.find((i) => i.id === insertionId)
+    if (!removed) throw new ApiError(404, 'RESSOURCE_INTROUVABLE')
+    if (removed.type === 'QUIZ') {
+      // Le quiz reste dans le cours (GET /cours/{id}/quiz le donne sans page) : on fige son contenu.
+      this.quizzes[removed.id] = this.ownedQuiz(removed.id).content
+      this.persistQuizzes()
+    }
+    course.insertions = course.insertions
+      .filter((i) => i.id !== insertionId)
+      .map((i) => (i.apresPage === removed.apresPage && i.ordre > removed.ordre ? { ...i, ordre: i.ordre - 1 } : i))
+    course.dateMaj = new Date().toISOString()
+    this.persistCourses()
   }
 
   // ───────────────────────────── QM-30 : POST /quiz/{id}/dupliquer ─────────────────────────────
@@ -692,6 +759,7 @@ export class MockServer {
       target.insertions.push({ ...entry, apresPage, ordre })
     }
     this.quizzes[copyId] = copy
+    this.trackQuestions(target, copy)
     target.dateMaj = new Date().toISOString()
     this.persistCourses()
     this.persistQuizzes()
@@ -954,8 +1022,35 @@ export class MockServer {
       titre: content.titre,
       dureeDefautSecondes: content.dureeDefautSecondes,
       apresPage: course.insertions.find((i) => i.id === content.id)?.apresPage ?? null,
-      questions: structuredClone(content.questions),
+      // QM-26 : l'image de chaque question, comme `image` dans la réponse du back-end.
+      questions: content.questions.map((question) => ({
+        ...structuredClone(question),
+        image: this.questionImages.get(question.idQuestion) ?? null,
+      })),
     }
+  }
+
+  /**
+   * QM-26 : rend les questions d'un quiz relu, modifié ou copié illustrables (`attachQuestionImage`
+   * vérifie leur propriétaire), y compris les questions générées des quiz de démonstration.
+   */
+  private trackQuestions(course: MockCourse, content: MockQuizContent): void {
+    const missing = content.questions.filter((q) => this.questionOwners[q.idQuestion] !== course.ownerId)
+    if (missing.length === 0) return
+    for (const question of missing) this.questionOwners[question.idQuestion] = course.ownerId
+    this.write(STORAGE_KEYS.questions, this.questionOwners)
+  }
+
+  /** Questions supprimées : plus de propriétaire ni d'image. */
+  private forgetQuestions(questionIds: string[]): void {
+    if (questionIds.length === 0) return
+    for (const id of questionIds) {
+      delete this.questionOwners[id]
+      const image = this.questionImages.get(id)
+      if (image) URL.revokeObjectURL(image.urlRelative)
+      this.questionImages.delete(id)
+    }
+    this.write(STORAGE_KEYS.questions, this.questionOwners)
   }
 
   private persistQuizzes(): void {

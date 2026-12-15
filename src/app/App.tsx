@@ -85,7 +85,7 @@ function createAppRouter({
       path: '/seance/:sessionId/jouer',
       element: <PlayPage gateway={studentLiveGateway} tokens={liveParticipantTokens} />,
     },
-    { path: '/cours/:courseId/quiz/:quizId/modifier', element: <EditQuizPage repository={quizRepository} /> },
+    { path: '/cours/:courseId/quiz/:quizId/modifier', element: <EditQuizPage repository={quizRepository} imageRepository={questionImageRepository} /> },
     { path: '/cours/:courseId/quiz/:quizId/apercu', element: <QuizPreviewPage repository={quizRepository} /> },
     {
       // Écran étudiant CU3.4 (QM-40), hors du tableau de bord enseignant.

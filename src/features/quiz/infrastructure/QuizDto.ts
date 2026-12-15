@@ -112,6 +112,8 @@ function toQuestion(dto: QuizResponseDto['questions'][number]): Question {
 /** Question enregistrée : `idQuestion` l'identifie pour la garder lors d'une modification. */
 export interface QuestionDetailDto extends QuestionDto {
   idQuestion: string
+  /** QM-26 : image de la question, `null` sans image (absente du contenu stocké par le mock). */
+  image?: ImageQuestionDto | null
 }
 
 export interface QuizDetailDto {

@@ -17,6 +17,12 @@ export interface CourseRepository {
   /** EF-06 — PUT /api/v1/courses/{id}/structure : enregistre les positions des quiz. */
   saveStructure(courseId: string, placements: InsertionPlacement[]): Promise<void>
 
+  /**
+   * DELETE /api/cours/{id}/insertions/{idInsertion} : retire un quiz du déroulé de la version
+   * courante sans le supprimer ; il reste dans le cours et peut être réinséré.
+   */
+  removeInsertion(courseId: string, insertionId: string): Promise<void>
+
   /** QM-16 — POST /api/cours/{id}/versions : importe une nouvelle version du PDF. */
   updateVersion(courseId: string, fichier: File): Promise<VersionUpdateResult>
 

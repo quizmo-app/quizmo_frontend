@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { SCENARIO_IDS } from '@/mocks/server/fixtures'
 import { MockServer } from '@/mocks/server/MockServer'
 import { AppError } from '@/shared/domain/AppError'
+import { startPresentation } from '@/features/course-presentation/domain/useCases'
+import { MockPresentationRepository } from '@/features/course-presentation/infrastructure/mock/MockPresentationRepository'
+import { insertionsAfter, moveInsertion, shiftInsertion } from '../../domain/CourseStructure'
 import { canRestoreVersion, versionPurgedOnRestore } from '../../domain/CourseVersion'
 import { deleteCourse, restoreCourseVersion, saveStructure, updateCourseVersion } from '../../domain/useCases'
 import { MockCourseRepository } from './MockCourseRepository'
@@ -30,6 +33,27 @@ describe('QM-17 — gestion des cours (mock)', () => {
       repository.saveStructure(SCENARIO_IDS.nominal, [{ id: 'q-tri-1', afterPage: 40, order: 1 }]),
       'INVALID_STRUCTURE',
     )
+  })
+
+  it('EF-06 : deux quiz réordonnés après la même page sont lancés dans le nouvel ordre', async () => {
+    const structure = await repository.getStructure(SCENARIO_IDS.nominal)
+    // Page 4 : « Tri par sélection » puis le classement ; on y amène « Tri fusion » et on le remonte en tête.
+    let draft = moveInsertion(structure.insertions, 'q-tri-2', 4, structure.pageCount)
+    draft = shiftInsertion(draft, 'q-tri-2', -1, structure.pageCount)
+    draft = shiftInsertion(draft, 'q-tri-2', -1, structure.pageCount)
+    expect(insertionsAfter(draft, 4).map((i) => i.id)).toEqual(['q-tri-2', 'q-tri-1', 'lb-tri-1'])
+
+    await saveStructure(repository, structure, draft)
+
+    const reloaded = await repository.getStructure(SCENARIO_IDS.nominal)
+    expect(insertionsAfter(reloaded.insertions, 4).map((i) => i.id)).toEqual(['q-tri-2', 'q-tri-1', 'lb-tri-1'])
+    const plan = await startPresentation(new MockPresentationRepository(server), SCENARIO_IDS.nominal)
+    const afterPage4 = plan.items.filter((item) => item.kind !== 'course-page' && item.afterPage === 4)
+    expect(afterPage4.map((item) => item.title)).toEqual([
+      'Tri fusion et tri rapide',
+      'Tri par sélection',
+      'Classement après le quiz 1',
+    ])
   })
 
   it('cours en séance (verrouillé) : déplacement et suppression refusés', async () => {
@@ -186,5 +210,37 @@ describe('QM-29 — restaurer une version de cours (mock)', () => {
 
     await server.expireSession()
     await expectCode(repository.restoreVersion(SCENARIO_IDS.nominal, nominalVersions[0].id), 'UNAUTHENTICATED')
+  })
+})
+
+describe('Retirer un quiz du cours sans le supprimer (mock)', () => {
+  let server: MockServer
+  let repository: MockCourseRepository
+
+  beforeEach(() => {
+    server = new MockServer({ latencyMs: 0, storage: null })
+    repository = new MockCourseRepository(server)
+  })
+
+  it('retire le quiz du déroulé, le garde dans le cours et renumérote sa page', async () => {
+    await repository.removeInsertion(SCENARIO_IDS.nominal, 'q-tri-1')
+
+    const structure = await repository.getStructure(SCENARIO_IDS.nominal)
+    expect(structure.insertions.some((i) => i.id === 'q-tri-1')).toBe(false)
+    expect(insertionsAfter(structure.insertions, 4).map((i) => [i.id, i.order])).toEqual([['lb-tri-1', 1]])
+
+    const quiz = await server.getQuiz('q-tri-1')
+    expect(quiz.titre).toBe('Tri par sélection')
+    const quizzes = await server.listCourseQuizzes(SCENARIO_IDS.nominal)
+    expect(quizzes.find((q) => q.idQuiz === 'q-tri-1')).toMatchObject({ apresPage: null, nbQuestions: 5 })
+
+    await server.insertQuiz(SCENARIO_IDS.nominal, { idQuiz: 'q-tri-1', apresPage: 2 })
+    const reinserted = await repository.getStructure(SCENARIO_IDS.nominal)
+    expect(reinserted.insertions.find((i) => i.id === 'q-tri-1')?.afterPage).toBe(2)
+  })
+
+  it('refuse un emplacement inconnu, et un cours en séance', async () => {
+    await expectCode(repository.removeInsertion(SCENARIO_IDS.nominal, 'inconnu'), 'NOT_FOUND')
+    await expectCode(repository.removeInsertion(SCENARIO_IDS.resume, 'q-osi-1'), 'COURSE_LOCKED')
   })
 })
