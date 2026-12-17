@@ -56,3 +56,11 @@ React 19 + TypeScript + Vite + Tailwind CSS v4, in a hexagonal (ports & adapters
 - `CourseCard`'s "Présenter" button links to `paths.presentation(id)`, a route only defined on `feature/CU2.1`; here it falls through the router's catch-all back to the dashboard.
 - No new PDF version upload (EF-04/EF-05).
 - The `PUT …/structure` wire code `POSITION_INVALIDE` (422) collides with QM-12's `POSITION_INVALIDE` (400); `ApiError.ts` disambiguates by status via `APP_ERROR_CODE_PAR_STATUT_ET_CODE`.
+
+## Versions and branches (Git Flow, details in the README)
+
+- Same Git Flow as the back end, with the front's **own** version numbers; each GitHub Release states the minimum back-end version it needs.
+- Branches: `feature/qm-XX-…` and `fix/qm-XX-…` from `develop`, PR to `develop`; `release/X.Y.Z` from `develop` (during the test campaign: **fixes only**, made on `fix/…` branches cut from the release, PR to the release); `hotfix/X.Y.Z` from `main`. A release or hotfix is merged into `main` **and** `develop`. Never merge `develop` into a release.
+- The version lives only in `package.json` (+ `package-lock.json`): change it with `npm version X.Y.Z --no-git-tag-version`, never by hand elsewhere. On `develop` it carries the semver suffix `-dev.0` (after release `X.Y.Z`, `develop` becomes `X.(Y+1).0-dev.0`).
+- Every merge goes through a PR with a green `Lint and test`, as a merge commit (no squash). No direct push to `develop` or `main`.
+- Annotated tags `vX.Y.Z` on `main` only, and only when asked: a tag publishes the Docker image `X.Y.Z`; then a GitHub Release (`gh release create vX.Y.Z --verify-tag --latest`) with features, fixes, known limits and the required back-end version.

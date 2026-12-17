@@ -33,6 +33,52 @@ npm run build
 
 ---
 
+## Versions et branches (Git Flow)
+
+Le front suit le même Git Flow que le back (`quizmo_backend`), avec sa **propre numérotation** : la compatibilité entre les deux est indiquée dans les notes de chaque Release GitHub (« nécessite le back ≥ X.Y.Z »).
+
+### Numéro de version
+
+`MAJEUR.MINEUR.CORRECTIF` (par exemple `1.2.1`) :
+
+- **MAJEUR** : changement important du produit, ou qui exige une version incompatible du back ;
+- **MINEUR** : nouvelle fonctionnalité, sans changer celles qui existent ;
+- **CORRECTIF** : correction d'un bug d'une version en production ou en recette.
+
+La version n'est écrite que dans `package.json` (et recopiée dans `package-lock.json`) ; on la change avec :
+
+```bash
+npm version 1.0.0 --no-git-tag-version
+```
+
+Sur `develop`, la version porte le suffixe semver `-dev.0` (par exemple `1.1.0-dev.0`) : l'équivalent du `-SNAPSHOT` de Maven, une version encore en développement, classée avant `1.1.0`. Seules les branches `release/*` et `hotfix/*` portent une version sans suffixe.
+
+### Branches
+
+| Branche | Part de | Contient | Mergée dans |
+|---|---|---|---|
+| `main` | | la version en production, une seule par tag | |
+| `develop` | `main` | le développement en cours | |
+| `feature/qm-XX-description` | `develop` | une fonctionnalité (un ticket) | `develop`, par PR |
+| `fix/qm-XX-description` | `develop`, ou la `release` en recette | un correctif | la branche dont il part, par PR |
+| `release/X.Y.Z` | `develop` | la version en recette, **uniquement des correctifs** | `main` et `develop` |
+| `hotfix/X.Y.Z` | `main` (le tag en production) | un correctif urgent de production | `main` et `develop` |
+
+Aucun push direct sur `main` ni sur `develop` : tout passe par une pull request dont la CI (`Lint and test`) est verte. Merger en « merge commit », sans squash. On ne merge jamais `develop` dans une branche `release`.
+
+### Tags et Releases
+
+Chaque mise en production est marquée par un tag annoté `vX.Y.Z`, posé **sur `main` uniquement**, après le merge de la release ou du hotfix. La CI (`docker-publish.yml`) construit alors l'image Docker `X.Y.Z` (et `X.Y`). Une Release GitHub est créée à partir du tag, avec les fonctionnalités, les correctifs, les limites connues et la version du back requise.
+
+### Livrer une version
+
+1. Créer `release/X.Y.Z` depuis `develop` et y passer la version à `X.Y.Z`.
+2. La recette teste cette branche (contre le back publié requis) ; ses correctifs sont faits sur des branches `fix/…` parties de la release, avec une PR vers la release.
+3. Recette validée : PR `release/X.Y.Z` vers `main`, puis tag `vX.Y.Z` et Release GitHub.
+4. PR `release/X.Y.Z` vers `develop`, puis `develop` passe à la version suivante en `-dev.0` (par exemple `X.(Y+1).0-dev.0`) ; supprimer la branche `release`.
+
+Un hotfix suit le même chemin depuis `main` : `hotfix/X.Y.(Z+1)`, PR vers `main`, tag, Release, PR vers `develop` (qui garde son `-dev.0`).
+
 ## Architecture (Clean Architecture par fonctionnalité)
 
 ```
