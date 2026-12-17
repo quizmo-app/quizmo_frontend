@@ -33,7 +33,8 @@ export function PlayPage({ gateway, tokens }: { gateway: StudentLiveGateway; tok
         <Wordmark />
         <div className="flex items-center gap-(--space-2)">
           {state.connection.status === 'reconnecting' && <Badge tone="danger">Reconnexion…</Badge>}
-          <span className="typo-label text-ink-muted">Score {state.totalScore}</span>
+          {/* Un sondage n'a pas de score (QM-24 RB-14) ; connu dès le premier résultat. */}
+          {!state.poll && <span className="typo-label text-ink-muted">Score {state.totalScore}</span>}
         </div>
       </header>
       <main className="flex flex-1 flex-col px-(--space-4) pb-(--space-5)">
@@ -171,7 +172,7 @@ function Screen({
 
       <p role="status" aria-live="polite" className="text-center typo-body">
         {state.sending === 'sending' && <span className="text-ink-muted">Envoi…</span>}
-        {state.sending === 'accepted' && <span className="text-success">Réponse enregistrée. Attendez la correction.</span>}
+        {state.sending === 'accepted' && <span className="text-success">Réponse enregistrée. Attendez la fin de la question.</span>}
         {state.sending === 'refused' && <span className="text-accent">{state.refusal}</span>}
         {state.sending === 'idle' && seconds === 0 && <span className="text-ink-muted">Temps écoulé.</span>}
       </p>
